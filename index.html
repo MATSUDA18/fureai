@@ -698,6 +698,28 @@
   .goal-lab{flex:0 0 auto;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px;margin-top:2px;}
   .goal-lab.me{background:#FFE9EF;color:#B25E77;}
   .goal-lab.st{background:#E6F2E9;color:#3F7A52;}
+.goal-lab.gi{background:#E8EEFA;color:#3E5A86;}
+.ab-swap{border:1px solid #C9B6E4;background:#F5EFFC;color:#6E4FA0;border-radius:8px;font-size:11.5px;font-weight:700;padding:3px 7px;margin-left:4px;cursor:pointer;white-space:nowrap;}
+.ab-chg{font-size:10.5px;color:#8A6BB5;margin-left:4px;white-space:nowrap;}
+.ab-sum{margin:18px 0 8px;padding:12px;border:1px solid #E3D3F0;border-radius:14px;background:#FBF8FE;}
+.ab-sum-h{font-weight:800;color:#6E4FA0;font-size:15px;margin-bottom:8px;}
+.ab-modes{display:flex;gap:6px;margin-bottom:8px;}
+.ab-mode{flex:1;border:1px solid #D9C8EC;background:#fff;color:#6E4FA0;border-radius:10px;padding:7px 0;font-weight:700;font-size:13px;cursor:pointer;}
+.ab-mode.on{background:#8A6BB5;color:#fff;border-color:#8A6BB5;}
+.ab-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.ab-pick input,.ab-pick select{padding:6px 8px;border:1px solid #D9C8EC;border-radius:8px;background:#fff;font-size:14px;max-width:100%;}
+.ab-tbl{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff;}
+.ab-tbl th{background:#EFE7F8;color:#5C4386;font-size:12px;padding:6px 4px;border:1px solid #E3D3F0;white-space:nowrap;}
+.ab-tbl td{border:1px solid #EEE4F6;padding:6px 5px;}
+.ab-nm{font-weight:700;color:#4A3F45;white-space:nowrap;}
+.ab-n{text-align:center;font-weight:800;font-variant-numeric:tabular-nums;}
+.ab-n.a{color:#B85C7A;} .ab-n.b{color:#3D73A6;} .ab-n.t{color:#4A3F45;}
+.ab-first{font-size:12px;color:#6B5C63;white-space:nowrap;}
+.ab-mid{display:inline-block;margin-left:4px;font-size:10px;background:#FFF1D6;color:#A6812F;border-radius:6px;padding:1px 5px;}
+.ab-total td{background:#F7F2FC;font-weight:800;}
+.goal-tx-item{font-weight:700;color:#3E5A86;}
+.pe-lab-item{color:#3E5A86;font-weight:700;}
+textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
   .goal-tx{font-size:13px;line-height:1.55;color:#4A4046;white-space:pre-wrap;word-break:break-word;min-width:0;}
   .goal-per{font-size:11.5px;color:#8193B0;margin-top:2px;}
   .goal-write{margin-top:6px;border:1px solid #9FB7DC;background:#EEF4FD;color:#3E5A86;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;}
@@ -795,6 +817,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.4/babel.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="text/babel" data-presets="react">
+/* ver.199: 利用日の区切り。12時より前は「前日の利用日」（夕方来所〜翌朝帰宅を1日）。以前は15時 */
+const BIZ_CUT_H=12; const BIZ_T="T12:00:00";
+
 const {useState,useEffect,useRef,useMemo} = React;
 
 /* ============ 保存（この端末のブラウザに保存＝localStorage） ============ */
@@ -901,7 +926,7 @@ async function nsDelete(id){ await authFetch(`${SUPABASE_URL}/rest/v1/nisshi?id=
 async function tcSave(rec){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/timecard`,{method:"POST",headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rec)}); if(!r.ok) throw new Error("tc save "+r.status); }
 async function tcListMonth(m){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/timecard?biz_date=like.${m}*&select=id,name,biz_date,data,created&order=biz_date.desc`); if(!r.ok) throw new Error("tc list"); return await r.json(); }
 async function tcDelete(id){ await authFetch(`${SUPABASE_URL}/rest/v1/timecard?id=eq.${id}`,{method:"DELETE"}); }
-function bizDate(){ const n=new Date(); return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n); }
+function bizDate(){ const n=new Date(); return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n); }
 async function logAccess(name,event){ try{ await authFetch(`${SUPABASE_URL}/rest/v1/access_log`,{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({id:uid()+"_"+Date.now(),name:name||"",event:event||"open",ts:new Date().toISOString()})}); }catch(e){} }
 async function alFetch(){ let r=await authFetch(`${SUPABASE_URL}/rest/v1/access_log?select=name,event,ts&order=ts.desc&limit=500&event=not.like.AIQ*`); if(!r.ok) r=await authFetch(`${SUPABASE_URL}/rest/v1/access_log?select=name,event,ts&order=ts.desc&limit=500`); if(!r.ok) throw new Error("al"); const j=await r.json(); return (j||[]).filter(x=>String(x.event||"").indexOf("AIQ")!==0); }
 // AI相談の履歴（管理者が確認する用）。access_log に「AIQ」＋内容で保存する
@@ -1143,7 +1168,7 @@ const NS2_URL=()=>SUPABASE_URL+"/functions/v1/nisshi-excel2";
 async function ns2Call(body){ return await authFetch(NS2_URL(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); }
 let _ns2Status=null;
 async function ns2Status(force){ if(_ns2Status&&!force) return _ns2Status; try{ const r=await ns2Call({action:"status"}); if(!r.ok) throw new Error(String(r.status)); _ns2Status=await r.json(); }catch(e){ _ns2Status={active:false,versions:[],known:[],err:String(e&&e.message||e)}; } return _ns2Status; }
-function bizWindow(ds){ const s=new Date(ds+"T15:00:00"); const e=new Date(ds+"T00:00:00"); e.setDate(e.getDate()+1); e.setHours(15,0,0,0); return [s,e]; }
+function bizWindow(ds){ const s=new Date(ds+BIZ_T); const e=new Date(ds+"T00:00:00"); e.setDate(e.getDate()+1); e.setHours(BIZ_CUT_H,0,0,0); return [s,e]; }
 function mealPhotoCands(data,ds){ const [bs,be]=bizWindow(ds); const ml=((data&&data.mealLog)||{})[ds]||{}; const slotImgs=(x)=>{ if(!x) return []; if(Array.isArray(x.imgs)) return x.imgs.filter(v=>typeof v==="string"&&v.indexOf("data:image")===0); if(typeof x.img==="string"&&x.img.indexOf("data:image")===0) return [x.img]; return []; };
   const o={d:slotImgs(ml.dinner).map((src,i)=>({key:"cal:"+i,src})),b:slotImgs(ml.breakfast).map((src,i)=>({key:"cal:"+i,src}))}; const seen={};
   ((data&&data.records)||[]).forEach(r=>{ if(!r||!r.photoId) return; if(!(/食事/.test(String(r.cat||""))||/写真（食事/.test(r.item||""))) return; const t=new Date(r.ts); if(!(t>=bs&&t<be)) return; if(seen[r.photoId]) return; seen[r.photoId]=1; const nextDay=t.getDate()!==bs.getDate(); (nextDay&&t.getHours()>=4?o.b:o.d).push({key:"rec:"+r.photoId,src:r.thumb||"",photoId:r.photoId}); });
@@ -1154,8 +1179,10 @@ function normName(s){return String(s||"").replace(/[\s　]/g,"").replace(/^[^぀
 /* ===== 個別訓練計画の項目（本人／支援者） ===== */
 const PLAN_KEYS=[{k:"adl",label:"日常生活動作訓練",sub:"食事・入浴・宿泊・整容等",tag:"日常生活動作"},{k:"app",label:"応用日常生活動作訓練",sub:"調理・洗濯・清掃等",tag:"応用日常生活動作"},{k:"env",label:"環境適応訓練",sub:"",tag:"環境適応"}];
 function planCreatedOf(text){ const m=String(text||"").match(/計画作成日\s*[：:]?\s*((?:令和|平成)\s*\d+\s*年\s*\d+\s*月\s*\d+\s*日)/); return m?m[1].replace(/\s+/g,""):""; }
-function planItemsEmpty(it){ return !it||!PLAN_KEYS.some(p=>it[p.k]&&(it[p.k].self||it[p.k].staff)); }
-function planItemsClean(o){ const out={}; PLAN_KEYS.forEach(p=>{ const x=(o&&o[p.k])||{}; out[p.k]={self:String(x.self||"").trim(),staff:String(x.staff||"").trim(),period:String(x.period||"").trim(),note:String(x.note||"").trim(),recs:Array.isArray(x.recs)?x.recs.filter(Boolean).map(String):[],chips:Array.isArray(x.chips)?x.chips.map(c=>String(c).trim()).filter(Boolean).slice(0,8):[]}; }); return out; }
+function planItemsEmpty(it){ return !it||!PLAN_KEYS.some(p=>it[p.k]&&(it[p.k].item||it[p.k].self||it[p.k].staff)); }
+/* ver.199: 個別訓練項目の欄から、決まった項目名（日常生活動作訓練（食事・…等）など）を除いた「目標」部分 */
+function planItemGoal(t){ return String(t||"").replace(/応用\s*日常生活動作\s*訓練|日常生活動作\s*訓練|環境\s*適応\s*訓練/g,"").replace(/[（(][^（）()]*等[）)]/g,"").replace(/^[\s・:：]+|[\s]+$/g,"").replace(/\n{2,}/g,"\n").trim(); }
+function planItemsClean(o){ const out={}; PLAN_KEYS.forEach(p=>{ const x=(o&&o[p.k])||{}; out[p.k]={item:String(x.item||"").trim(),self:String(x.self||"").trim(),staff:String(x.staff||"").trim(),period:String(x.period||"").trim(),note:String(x.note||"").trim(),recs:Array.isArray(x.recs)?x.recs.filter(Boolean).map(String):[],chips:Array.isArray(x.chips)?x.chips.map(c=>String(c).trim()).filter(Boolean).slice(0,8):[]}; }); return out; }
 const GOAL_SYN=[[/歯磨|口腔/,/歯磨|歯みがき|はみがき|口腔|うがい/],[/入浴|お湯張り|風呂/,/入浴|風呂|湯船|洗髪|お湯/],[/起床/,/起床|起き|アラーム|目覚/],[/就寝/,/就寝|寝る|眠|夜更かし/],[/ベッド|シーツ/,/シーツ|ベッド|布団/],[/調理/,/調理|料理|包丁|火を|盛り付け|炊飯|米/],[/食器|弁当箱|水筒/,/食器|洗い物|皿|弁当箱|水筒/],[/洗濯/,/洗濯/],[/清掃|掃除|拭き/,/掃除|清掃|片付|拭/],[/洗顔|髭/,/洗顔|髭|ひげ|整容|身だしなみ/],[/トイレ|排泄/,/トイレ|排泄|拭き取り|ふき取り|手洗/],[/食事/,/食事|食べ|早食い|完食|ご飯/],[/水分/,/水分|飲み物|水を飲/],[/内服|服薬/,/服薬|内服|薬/],[/更衣|着替/,/着替|更衣/],[/余暇|散歩|創作|おやつ/,/余暇|散歩|創作|おやつ|歌|楽しく/],[/談笑|交流/,/あいさつ|挨拶|会話|交流|慣れる/],[/準備/,/準備|身支度|持ち物/]];
 function goalRecSuggest(names,text){ const t=String(text||""); if(!t) return []; return (names||[]).filter(n=>{ const core=String(n).replace(/[（(].*$/,"").trim(); if(core.length>=2&&t.indexOf(core)>=0) return true; return GOAL_SYN.some(g=>g[0].test(n)&&g[1].test(t)); }); }
 function recItemNamesOf(data){ if(data&&data.recItems&&data.recItems.length) return data.recItems.map(x=>x&&x.name).filter(Boolean); const a=[]; REC_GROUPS.forEach(g=>g.items.forEach(n=>a.push(n))); ((data&&data.recordItems)||[]).forEach(n=>{ if(a.indexOf(n)<0) a.push(n); }); return a; }
@@ -1167,24 +1194,27 @@ function parsePlanRows(rows){
   let h=-1,cItem=0,cSelf=-1,cStaff=-1,cPer=-1;
   for(let i=0;i<rows.length;i++){ const r=rows[i]||[]; let a=-1,b=-1,c=-1,d=-1; r.forEach((v,j)=>{ const t=s(v).replace(/\s/g,""); if(!t) return; if(a<0&&/本人/.test(t)&&/取り?組/.test(t))a=j; else if(b<0&&/支援者/.test(t)&&/支援/.test(t.replace("支援者","")))b=j; else if(c<0&&/^期間$/.test(t))c=j; else if(d<0&&/個別訓練項目/.test(t))d=j; }); if(a>=0&&b>a){ h=i; cSelf=a; cStaff=b; cPer=c>b?c:-1; cItem=(d>=0&&d<a)?d:0; break; } }
   if(h<0) return null;
-  const out={}; PLAN_KEYS.forEach(p=>out[p.k]={self:"",staff:"",period:"",note:""});
+  const out={}; PLAN_KEYS.forEach(p=>out[p.k]={item:"",self:"",staff:"",period:"",note:""});
   let cur=null, inNote=false;
   const add=(o,k,t)=>{ if(!t) return; o[k]=o[k]?(o[k]+"\n"+t):t; };
   for(let i=h+1;i<rows.length;i++){ const r=rows[i]||[]; const all=r.map(s).join(""); if(/上記個別訓練計画|同意します/.test(all)) break;
-    const lab=r.slice(cItem,cSelf).map(s).filter(Boolean).join(" ").replace(/\s/g,"");
+    const labRaw=r.slice(cItem,cSelf).map(s).filter(Boolean).join("\n"); const lab=labRaw.replace(/\s/g,"");
     if(lab){ if(/^備考/.test(lab)) inNote=true; else if(/応用/.test(lab)){cur="app";inNote=false;} else if(/環境/.test(lab)){cur="env";inNote=false;} else if(/日常生活/.test(lab)){cur="adl";inNote=false;} }
     if(!cur) continue;
     const seg=(from,to)=>r.slice(from,to<0?undefined:to).map(s).filter(Boolean).join(" ");
     const tSelf=seg(cSelf,cStaff), tStaff=seg(cStaff,cPer>=0?cPer:-1), tPer=cPer>=0?seg(cPer,-1):"";
     if(inNote){ add(out[cur],"note",[tSelf,tStaff,tPer].filter(Boolean).join(" ")); continue; }
+    add(out[cur],"item",planItemGoal(labRaw));
     add(out[cur],"self",tSelf); add(out[cur],"staff",tStaff); add(out[cur],"period",tPer);
   }
+  /* ver.199: 個別訓練項目の欄に目標が無いときは、「本人」欄の先頭にある「・」の付かない短い見出し文を目標とみなす */
+  PLAN_KEYS.forEach(p=>{ const o=out[p.k]; if(o.item||!o.self) return; const ls=o.self.split(/\n/); const g=[]; while(ls.length&&ls[0].trim()&&!/^[・\-－●○]/.test(ls[0].trim())&&ls[0].trim().length<=40&&g.length<2){ g.push(ls.shift().trim()); } if(g.length){ o.item=g.join("\n"); o.self=ls.join("\n").trim(); } });
   return planItemsEmpty(out)?null:planItemsClean(out);
 }
 function parsePlanSheet(ws){ try{ return parsePlanRows(XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false,defval:"",raw:false})); }catch(e){ return null; } }
 function planItemsFor(data,name,ds){ const pi=(data&&data.planItems)||{}; const k=normName(name); if(!k) return null; const d=ds?new Date(ds+"T00:00:00"):new Date(); const y0=String((d.getMonth()+1)>=4?d.getFullYear():d.getFullYear()-1); if(pi[y0]&&pi[y0][k]&&!planItemsEmpty(pi[y0][k].items)) return Object.assign({yr:y0},pi[y0][k]); const ys=Object.keys(pi).filter(y=>Number(y)<=Number(y0)).sort((a,b)=>Number(b)-Number(a)); for(const y of ys){ if(pi[y]&&pi[y][k]&&!planItemsEmpty(pi[y][k].items)) return Object.assign({yr:y},pi[y][k]); } const ys2=Object.keys(pi).sort((a,b)=>Number(b)-Number(a)); for(const y of ys2){ if(pi[y]&&pi[y][k]&&!planItemsEmpty(pi[y][k].items)) return Object.assign({yr:y},pi[y][k]); } return null; }
-function planItemsText(p){ if(!p) return ""; return PLAN_KEYS.map(k=>{ const it=(p.items||{})[k.k]||{}; return (it.self||it.staff)?("■"+k.label+"\n　本人："+String(it.self||"").replace(/\n/g," ")+"\n　支援者："+String(it.staff||"").replace(/\n/g," ")):""; }).filter(Boolean).join("\n"); }
-const PLAN_SPLIT_SYS="あなたは障害福祉（生活訓練）の「個別訓練計画」の表を整理する係です。渡される文章は、Excelの表を1行ずつ文字につなげたもので、各行は「個別訓練項目」「訓練に向けて取り組むこと（本人）」「具体的な訓練支援内容（支援者）」「期間」の欄が空白でつながっています。\n項目は次の3つです：adl＝日常生活動作訓練（食事・入浴・宿泊・整容等）、app＝応用日常生活動作訓練（調理・洗濯・清掃等）、env＝環境適応訓練。\n各項目の文を「本人（self）」「支援者（staff）」「期間（period）」に振り分けてください。\n・本人の欄は、本人が取り組むこと（例：〜に慣れる、〜を覚える、〜する）。支援者の欄は、支援者が行うこと（例：〜を見守る、〜を説明する、声をかける、一緒に〜する、〜を教える）。\n・同じ行では、通常は前半が本人、後半が支援者です。\n・期間は日付（例：令和9年3月31日）。\n・「備考」の行の内容は note に入れてください。\n・文はそのまま写し、言い換え・要約・追加はしないこと。箇条書き（・）は改行で区切って残すこと。\n・どちらか迷う文は self に入れてください。内容が無い欄は空文字にします。\n出力は次のJSONだけにしてください（説明文は不要）：{\"adl\":{\"self\":\"\",\"staff\":\"\",\"period\":\"\",\"note\":\"\"},\"app\":{...},\"env\":{...}}";
+function planItemsText(p){ if(!p) return ""; return PLAN_KEYS.map(k=>{ const it=(p.items||{})[k.k]||{}; return (it.item||it.self||it.staff)?("■"+k.label+(it.item?("\n　個別訓練項目（目標）："+String(it.item).replace(/\n/g," ")):"")+"\n　本人："+String(it.self||"").replace(/\n/g," ")+"\n　支援者："+String(it.staff||"").replace(/\n/g," ")):""; }).filter(Boolean).join("\n"); }
+const PLAN_SPLIT_SYS="あなたは障害福祉（生活訓練）の「個別訓練計画」の表を整理する係です。渡される文章は、Excelの表を1行ずつ文字につなげたもので、各行は「個別訓練項目」「訓練に向けて取り組むこと（本人）」「具体的な訓練支援内容（支援者）」「期間」の欄が空白でつながっています。\n項目は次の3つです：adl＝日常生活動作訓練（食事・入浴・宿泊・整容等）、app＝応用日常生活動作訓練（調理・洗濯・清掃等）、env＝環境適応訓練。\n各項目の文を「個別訓練項目の目標（item）」「本人（self）」「支援者（staff）」「期間（period）」に振り分けてください。\n・item は、その項目の「目標」にあたる短い文です。多くの場合、項目名（日常生活動作訓練（食事・入浴・宿泊・整容等）など）のすぐ後ろに、「・」の付かない見出しのような一文で書かれています（例：ホームでの時間に慣れる、歯磨きをしっかりする、職員・利用者に慣れる）。その文は item に入れ、self には入れないこと。項目名そのものは入れないこと。目標にあたる文が無い項目は空文字にします。\n・本人の欄は、本人が取り組むこと（例：〜に慣れる、〜を覚える、〜する）。支援者の欄は、支援者が行うこと（例：〜を見守る、〜を説明する、声をかける、一緒に〜する、〜を教える）。\n・同じ行では、通常は前半が本人、後半が支援者です。\n・期間は日付（例：令和9年3月31日）。\n・「備考」の行の内容は note に入れてください。\n・文はそのまま写し、言い換え・要約・追加はしないこと。箇条書き（・）は改行で区切って残すこと。\n・どちらか迷う文は self に入れてください。内容が無い欄は空文字にします。\n出力は次のJSONだけにしてください（説明文は不要）：{\"adl\":{\"item\":\"\",\"self\":\"\",\"staff\":\"\",\"period\":\"\",\"note\":\"\"},\"app\":{...},\"env\":{...}}";
 function planTablePart(text){ let t=String(text||""); const a=t.search(/個別訓練項目/); if(a>=0) t=t.slice(a); const b=t.search(/上記個別訓練計画|同意します/); if(b>0) t=t.slice(0,b); return t.slice(0,3000); }
 async function aiSplitPlan(apiKey,text){
   const part=planTablePart(text); if(!/訓練/.test(part)) throw new Error("計画の表の部分が見つかりません");
@@ -1199,12 +1229,13 @@ function PlanGoals({data,users,date,me,onWrite}){
   const has=list.filter(x=>x.p); const none=list.filter(x=>!x.p);
   if(!has.length&&!(me&&me.isAdmin&&none.length)) return null;
   return <div className="goal-band">
-    {has.map(({u,p})=>{ const isOpen=open===u; const items=PLAN_KEYS.filter(k=>p.items&&p.items[k.k]&&(p.items[k.k].self||p.items[k.k].staff)); return <div key={u} className={"goal-card"+(isOpen?" on":"")}>
+    {has.map(({u,p})=>{ const isOpen=open===u; const items=PLAN_KEYS.filter(k=>p.items&&p.items[k.k]&&(p.items[k.k].item||p.items[k.k].self||p.items[k.k].staff)); return <div key={u} className={"goal-card"+(isOpen?" on":"")}>
       <button className="goal-head" onClick={()=>setOpen(isOpen?"":u)}><span>🎯 {u}さんの訓練目標（{items.length}項目）</span><em>{isOpen?"▲ 閉じる":"▼ 見る"}</em></button>
       {isOpen&&<div className="goal-body">
         <p className="goal-tip">✏️ この目標について、様子を<b>ひと言でも</b>記録に残すと、日誌まとめで目標に沿った内容を作れます。</p>
         {items.map(k=>{ const it=p.items[k.k]; return <div key={k.k} className="goal-item">
           <div className="goal-it">{k.label}{k.sub&&<small>（{k.sub}）</small>}</div>
+          {it.item&&<div className="goal-row"><span className="goal-lab gi">目標</span><div className="goal-tx goal-tx-item">{it.item}</div></div>}
           {it.self&&<div className="goal-row"><span className="goal-lab me">本人</span><div className="goal-tx">{it.self}</div></div>}
           {it.staff&&<div className="goal-row"><span className="goal-lab st">支援者</span><div className="goal-tx">{it.staff}</div></div>}
           {it.period&&<div className="goal-per">期間：{it.period}{planPeriodEnded(it.period)&&<span className="goal-cont">期間終了・次の計画まで継続</span>}</div>}
@@ -1238,9 +1269,11 @@ function Nisshi({me,data,persist}){
   const savePlanItems=(yr,nm,entry)=>{ const d=dLatest.current; const piY=Object.assign({},(d.planItems||{})[yr]||{}); if(entry) piY[nm]=entry; else delete piY[nm]; if(persist) persist(Object.assign({},d,{planItems:Object.assign({},d.planItems||{},{[yr]:piY})})); };
   const openPlanEdit=(yr,nm,label)=>{ const cur=((data.planItems||{})[yr]||{})[nm]; const text=String(((data.trainingPlans||{})[yr]||{})[nm]||""); setPlanEdit({yr,nm,label,created:(cur&&cur.created)||planCreatedOf(text),items:planItemsClean(cur&&cur.items),src:(cur&&cur.src)||"manual"}); };
   const setPE=(k,f,v)=>setPlanEdit(p=>{ const items=Object.assign({},p.items); items[k]=Object.assign({},items[k],{[f]:v}); return Object.assign({},p,{items}); });
-  const savePlanEdit=()=>{ const e=planEdit; if(!e) return; if(planItemsEmpty(e.items)&&!confirm("本人・支援者の欄がすべて空です。項目の整理を取り消しますか？")) return; savePlanItems(e.yr,e.nm,planItemsEmpty(e.items)?null:{name:e.label,created:String(e.created||"").trim(),items:planItemsClean(e.items),src:e.src==="ai"?"ai":(e.src||"manual"),checked:true,at:iso(new Date()),by:(me&&me.name)||""}); setPlanEdit(null); setPlanMsg("「"+e.label+"」さんの訓練目標の項目を保存しました。記録ページに表示されます。"); };
-  const aiRedoEdit=async()=>{ const e=planEdit; if(!e) return; if(!apiKey){ setPlanMsg("AIで整理するにはAPIキーの設定が必要です（AI相談タブの「AIの設定」）。"); return; } const text=String(((data.trainingPlans||{})[e.yr]||{})[e.nm]||""); setPlanAiBusy(e.nm); try{ const items=await aiSplitPlan(apiKey,text); setPlanEdit(p=>{ if(!(p&&p.nm===e.nm)) return p; PLAN_KEYS.forEach(k=>{ if(p.items[k.k]&&p.items[k.k].recs) items[k.k].recs=p.items[k.k].recs; }); return Object.assign({},p,{items,src:"ai"}); }); setPlanMsg("AIで振り分けました。内容を確認して「保存」を押してください。"); }catch(err){ setPlanMsg("AIでの整理に失敗しました："+String(err&&err.message||err)); } setPlanAiBusy(""); };
+  const savePlanEdit=()=>{ const e=planEdit; if(!e) return; if(planItemsEmpty(e.items)&&!confirm("個別訓練項目・本人・支援者の欄がすべて空です。項目の整理を取り消しますか？")) return; savePlanItems(e.yr,e.nm,planItemsEmpty(e.items)?null:{name:e.label,created:String(e.created||"").trim(),items:planItemsClean(e.items),src:e.src==="ai"?"ai":(e.src||"manual"),checked:true,at:iso(new Date()),by:(me&&me.name)||""}); setPlanEdit(null); setPlanMsg("「"+e.label+"」さんの訓練目標の項目を保存しました。記録ページに表示されます。"); };
+  const aiRedoEdit=async()=>{ const e=planEdit; if(!e) return; if(!apiKey){ setPlanMsg("AIで整理するにはAPIキーの設定が必要です（AI相談タブの「AIの設定」）。"); return; } const text=String(((data.trainingPlans||{})[e.yr]||{})[e.nm]||""); setPlanAiBusy(e.nm); try{ const items=await aiSplitPlan(apiKey,text); setPlanEdit(p=>{ if(!(p&&p.nm===e.nm)) return p; PLAN_KEYS.forEach(k=>{ if(p.items[k.k]&&p.items[k.k].recs) items[k.k].recs=p.items[k.k].recs; if(p.items[k.k]&&p.items[k.k].chips) items[k.k].chips=p.items[k.k].chips; }); return Object.assign({},p,{items,src:"ai"}); }); setPlanMsg("AIで振り分けました。内容を確認して「保存」を押してください。"); }catch(err){ setPlanMsg("AIでの整理に失敗しました："+String(err&&err.message||err)); } setPlanAiBusy(""); };
   const aiSplitAll=async(yr,keys)=>{ if(!apiKey){ setPlanMsg("AIで整理するにはAPIキーの設定が必要です（AI相談タブの「AIの設定」）。"); return; } if(!confirm(keys.length+"名分の計画を、AIで「本人／支援者」の項目に振り分けます。\n（AIには計画の表の部分だけを送ります。お名前・診断名は送りません）\n\n終わったら、1名ずつ内容を確認してください。始めますか？")) return; let ok=0,ng=[]; for(let i=0;i<keys.length;i++){ const nm=keys[i]; const d=dLatest.current; const label=(((d.trainingPlansMeta||{})[yr]||{})[nm]||{}).name||nm; setPlanAiBusy("all"); setPlanMsg("AIで整理中… "+(i+1)+" / "+keys.length+"（"+label+"）　※この画面を開いたままお待ちください"); try{ const text=String(((d.trainingPlans||{})[yr]||{})[nm]||""); const items=await aiSplitPlan(apiKey,text); savePlanItems(yr,nm,piEntry(label,text,items,"ai",false)); ok++; await new Promise(r=>setTimeout(r,300)); }catch(err){ ng.push(label); } } setPlanAiBusy(""); setPlanMsg("AIでの整理が終わりました："+ok+"名"+(ng.length?("／できなかった方："+ng.join("・")+"（「項目」から手で入力できます）"):"")+"。「🤖 未確認」の方は「項目」を開いて内容を確認し、保存してください。"); };
+  /* ver.199: 以前に整理した方の「本人」欄に混ざった個別訓練項目（目標）を、AIで見つけて別欄に移す（他の欄・記録ボタン設定はそのまま） */
+  const aiItemFixAll=async(yr,keys)=>{ if(!apiKey){ setPlanMsg("AIを使うにはAPIキーの設定が必要です（AI相談タブの「AIの設定」）。"); return; } if(!confirm(keys.length+"名分について、「本人」欄に混ざっている個別訓練項目（目標）をAIで見つけ、別の欄に移します。\n（支援者・期間・記録ボタンの設定は変えません。AIには計画の表の部分だけを送ります）\n\n終わったら1名ずつ確認してください。始めますか？")) return; let ok=0,ng=[]; for(let i=0;i<keys.length;i++){ const nm=keys[i]; const d=dLatest.current; const cur=((d.planItems||{})[yr]||{})[nm]; if(!cur) continue; const label=cur.name||nm; setPlanAiBusy("item"); setPlanMsg("個別訓練項目を分けています… "+(i+1)+" / "+keys.length+"（"+label+"）"); try{ const text=String(((d.trainingPlans||{})[yr]||{})[nm]||""); const ai=await aiSplitPlan(apiKey,text); const items=planItemsClean(cur.items); let moved=false; PLAN_KEYS.forEach(k=>{ const g=String((ai[k.k]||{}).item||"").trim(); if(!g||items[k.k].item) return; items[k.k].item=g; moved=true; const gl=g.split(/\n/).map(x=>x.replace(/^[・\s]+/,"").trim()).filter(Boolean); items[k.k].self=String(items[k.k].self||"").split(/\n/).map(line=>{ const t=line.replace(/^[・\s]+/,"").trim(); if(t&&gl.some(x=>x===t)) return null; const hit=gl.find(x=>x.length>=4&&t.startsWith(x)); return hit?t.slice(hit.length).replace(/^[\s　、。]+/,""):line; }).filter(x=>x!==null&&String(x).trim()!=="").join("\n").trim(); }); savePlanItems(yr,nm,Object.assign({},cur,{items,checked:moved?false:cur.checked,at:iso(new Date())})); ok++; await new Promise(r=>setTimeout(r,300)); }catch(err){ ng.push(label); } } setPlanAiBusy(""); setPlanMsg("個別訓練項目の振り分けが終わりました："+ok+"名"+(ng.length?("／できなかった方："+ng.join("・")):"")+"。「🤖 未確認」の方は「🎯 項目」を開いて確認し、保存してください。"); };
   const savePlanText=()=>{ const who=planWho(); if(!normName(who)){ setPlanMsg("利用者を選んでください。"); return; } const t=String(planOneText||"").trim(); if(!t){ setPlanMsg("計画の内容を入力（貼り付け）してください。"); return; } const had=planStore(who,t.slice(0,4000),"text"); setPlanOneText(""); setPlanMsg("「"+who+"」の個別訓練計画を"+(had?"変更":"登録")+"しました（"+planYear+"年度）。記録ページに目標を出すには、下の③で「🎯 項目」から本人／支援者の欄を整理してください。"); };
   const delPlan=(nm,label)=>{ if(!confirm("「"+label+"」さんの "+planYear+"年度 の個別訓練計画を削除しますか？"))return; const yr=String(planYear); const ym=Object.assign({},(data.trainingPlans||{})[yr]||{}); delete ym[nm]; const mm=Object.assign({},(data.trainingPlansMeta||{})[yr]||{}); delete mm[nm]; const piY=Object.assign({},(data.planItems||{})[yr]||{}); delete piY[nm]; if(persist) persist(Object.assign({},data,{trainingPlans:Object.assign({},data.trainingPlans||{},{[yr]:ym}),trainingPlansMeta:Object.assign({},data.trainingPlansMeta||{},{[yr]:mm}),planItems:Object.assign({},data.planItems||{},{[yr]:piY})})); setPlanMsg("「"+label+"」さんの計画を削除しました。"); };
   const onPlanFileOne=async(e)=>{
@@ -1284,7 +1317,7 @@ function Nisshi({me,data,persist}){
     }catch(err){ setPlanMsg("取り込みに失敗しました："+String(err&&err.message||err)); }
   };
   const [user,setUser]=useState("利用者1");
-  const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n);});
+  const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);});
   const [f,setF]=useState(null);
   const [loading,setLoading]=useState(false); const [err,setErr]=useState("");
   const apiKey=localStorage.getItem("mizuho_api_key")||"";
@@ -1321,7 +1354,7 @@ function Nisshi({me,data,persist}){
   const openNs=async(row)=>{ try{ const full=await nsGet(row.id); if(full&&full.data){ setF(Object.assign({},full.data,{program:stripPhotoLines(full.data.program)})); setDate(row.biz_date||date); setUser(row.user_name||user); setMode("edit"); } }catch(e){} };
   const delNs=async(id)=>{ if(!confirm("この日誌を削除しますか？"))return; try{ await nsDelete(id); loadNs(); }catch(e){} };
   const hm=(ts)=>{ const d=new Date(ts); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
-  const start=new Date(date+"T15:00:00"); const end=(()=>{ const e=addDays(new Date(date+"T00:00:00"),1); e.setHours(15,0,0,0); return e; })();
+  const start=new Date(date+BIZ_T); const end=(()=>{ const e=addDays(new Date(date+"T00:00:00"),1); e.setHours(BIZ_CUT_H,0,0,0); return e; })();
   const recs=(data.records||[]).filter(r=>r.user===user && new Date(r.ts)>=start && new Date(r.ts)<end).sort((a,b)=>String(a.ts||"").localeCompare(String(b.ts||"")));
   const isPhotoRec=(r)=>!!(r&&(r.photoId||/^\s*📷/.test(String(r.item||""))));
   const recText=recs.filter(r=>!isPhotoRec(r)).map(r=>hm(r.ts)+" "+r.item).join("\n");
@@ -1578,6 +1611,7 @@ function Nisshi({me,data,persist}){
           <p className="tiny" style={{margin:"3px 0 6px"}}>「個別訓練項目」ごとに「本人（取り組むこと）」「支援者（支援内容）」を分けて保存すると、記録ページで利用者を選んだときに目標が表示されます。各方の「🎯 項目」から確認・修正できます。</p>
           <div className="tiny">整理済み {keys.length-todo.length}名{unck.length?("（うち未確認 "+unck.length+"名）"):""}／未整理 {todo.length}名</div>
           {todo.length>0&&<div className="row-end" style={{justifyContent:"flex-start",marginTop:6}}><Btn kind="ghost2" onClick={()=>aiSplitAll(yr,todo)}>{planAiBusy==="all"?"AIで整理中…":("🤖 未整理の"+todo.length+"名をAIで整理")}</Btn></div>}
+          {(()=>{ const noItem=keys.filter(k=>pY[k]&&!planItemsEmpty(pY[k].items)&&!PLAN_KEYS.some(p=>pY[k].items[p.k]&&pY[k].items[p.k].item)); return noItem.length>0&&<div style={{marginTop:6}}><div className="tiny">「個別訓練項目（目標）」の欄が空の方：{noItem.length}名（以前の整理では「本人」欄に混ざっていることがあります）</div><div className="row-end" style={{justifyContent:"flex-start",marginTop:4}}><Btn kind="ghost2" onClick={()=>aiItemFixAll(yr,noItem)}>{planAiBusy==="item"?"振り分け中…":("🤖 "+noItem.length+"名の個別訓練項目をAIで分ける")}</Btn></div></div>; })()}
         </div>; })()}
         {keys.map(k=>{ const m=mm[k]||{}; const label=m.name||(allResidents.find(u=>normName(u)===k))||k; return <div key={k} className="tp-row">
           <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><b style={{fontSize:13.5,color:"#5A4A50"}}>{label}</b><span className="tiny">{m.date?("更新 "+m.date+(m.by?("・"+m.by):"")):"年度取り込み"}</span>{(()=>{ const pe=((data.planItems||{})[yr]||{})[k]; return (!pe||planItemsEmpty(pe.items))?<span className="pe-badge no">項目なし</span>:pe.checked?<span className="pe-badge ok">🎯 項目あり</span>:<span className="pe-badge ck">🤖 未確認</span>; })()}<span style={{marginLeft:"auto",display:"flex",gap:6}}><button className="link-btn" onClick={()=>planEdit&&planEdit.nm===k?setPlanEdit(null):openPlanEdit(yr,k,label)}>{planEdit&&planEdit.nm===k?"閉じる":"🎯 項目"}</button><button className="link-btn" onClick={()=>setPlanOpen(planOpen===k?"":k)}>{planOpen===k?"閉じる":"内容"}</button><button className="link-btn" onClick={()=>{ const u=allResidents.find(x=>normName(x)===k); if(u){ setPlanOneSel(u); } else { setPlanOneSel("__other"); setPlanOneName(label); } setPlanOneText(String(ym[k]||"")); setPlanMsg("「"+label+"」の内容を②に読み込みました。直して「この内容で登録・変更」を押してください。"); }}>変更</button><button className="mini-del" style={{marginLeft:0}} onClick={()=>delPlan(k,label)}>🗑</button></span></div>
@@ -1587,10 +1621,11 @@ function Nisshi({me,data,persist}){
             <label className="pe-lab">計画作成日</label><input value={planEdit.created||""} onChange={e=>setPlanEdit(p=>Object.assign({},p,{created:e.target.value}))} placeholder="例：令和8年6月15日"/>
             {PLAN_KEYS.map(pk=>{ const it=planEdit.items[pk.k]||{}; return <div key={pk.k} className="pe-sec" style={{marginTop:8}}>
               <b>{pk.label}{pk.sub&&<small style={{fontWeight:500}}>（{pk.sub}）</small>}</b>
+              <label className="pe-lab pe-lab-item">個別訓練項目（目標）</label><textarea className="pe-item" rows={2} value={it.item||""} onChange={e=>setPE(pk.k,"item",e.target.value)} placeholder="例：ホームでの時間に慣れる"/>
               <label className="pe-lab">訓練に向けて取り組むこと（本人）</label><textarea rows={3} value={it.self||""} onChange={e=>setPE(pk.k,"self",e.target.value)}/>
               <label className="pe-lab">具体的な訓練支援内容（支援者）</label><textarea rows={3} value={it.staff||""} onChange={e=>setPE(pk.k,"staff",e.target.value)}/>
               <label className="pe-lab">期間</label><input value={it.period||""} onChange={e=>setPE(pk.k,"period",e.target.value)} placeholder="例：令和9年3月31日"/>
-              {(it.self||it.staff)&&(()=>{ const names=recItemNamesOf(data); const cur=it.recs||[]; const sug=goalRecSuggest(names,(it.self||"")+"\n"+(it.staff||"")); const showAll=!!(planEdit.showAll&&planEdit.showAll[pk.k]); const shown=showAll?names:names.filter(n=>cur.indexOf(n)>=0||sug.indexOf(n)>=0); const tog=(n)=>setPE(pk.k,"recs",cur.indexOf(n)>=0?cur.filter(x=>x!==n):cur.concat(n)); const sugLeft=sug.filter(n=>cur.indexOf(n)<0); return <div className="pe-recs">
+              {(it.item||it.self||it.staff)&&(()=>{ const names=recItemNamesOf(data); const cur=it.recs||[]; const sug=goalRecSuggest(names,(it.item||"")+"\n"+(it.self||"")+"\n"+(it.staff||"")); const showAll=!!(planEdit.showAll&&planEdit.showAll[pk.k]); const shown=showAll?names:names.filter(n=>cur.indexOf(n)>=0||sug.indexOf(n)>=0); const tog=(n)=>setPE(pk.k,"recs",cur.indexOf(n)>=0?cur.filter(x=>x!==n):cur.concat(n)); const sugLeft=sug.filter(n=>cur.indexOf(n)<0); return <div className="pe-recs">
                 <label className="pe-lab">🔗 関係する記録ボタン（押したときに「様子もひと言」と案内します）</label>
                 <div className="pe-chips">{shown.map(n=><button key={n} type="button" className={"pe-chip"+(cur.indexOf(n)>=0?" on":"")+(sug.indexOf(n)>=0&&cur.indexOf(n)<0?" sug":"")} onClick={()=>tog(n)}>{cur.indexOf(n)>=0?"✓ ":(sug.indexOf(n)>=0?"★ ":"")}{n}</button>)}{!shown.length&&<span className="tiny">候補が見つかりませんでした。</span>}</div>
                 {cur.length>0&&(()=>{ const ch=(it.chips&&it.chips.length)?it.chips:GOAL_CHIPS; return <div className="pe-cset">
@@ -1938,7 +1973,7 @@ function Plans({me,data,persist}){
   const [list,setList]=useState(null); const [busy,setBusy]=useState(false); const [av,setAv]=useState(null); const [newest,setNewest]=useState(null); const [showArch,setShowArch]=useState(false);
   const [kind,setKind]=useState("両方（利用者＋シフト）"); const [month,setMonth]=useState(iso(new Date()).slice(0,7));
   const [toast,setToast]=useState(""); const fileRef=useRef(null);
-  const [d,setD]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n);}); const [dpOpen,setDpOpen]=useState(false);
+  const [d,setD]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);}); const [dpOpen,setDpOpen]=useState(false);
   const flash=(m)=>{ setToast(m); setTimeout(()=>setToast(""),1800); };
   const loadList=async()=>{ if(!SB_ON){setList([]);return;} try{ const l=await sbListAttach(); setList(l); const shown=l.filter(a=>!(a.meta&&a.meta.kind==="handover")); const cm=iso(new Date()).slice(0,7); const feat=shown.filter(a=>a.meta&&a.meta.month===cm)[0]||shown[0]; if(feat){ try{ setNewest(await sbAttachFull(feat.id)); }catch(e){ setNewest(null);} } else setNewest(null); }catch(e){ setList([]); } };
   useEffect(()=>{ if(list===null) loadList(); },[]);
@@ -2063,7 +2098,7 @@ function Records({me,data,persist,reload}){
   const rItems=(()=>{ let base=(data.recItems&&data.recItems.length)?data.recItems.slice():(()=>{const a=[]; REC_GROUPS.forEach(g=>g.items.forEach(n=>a.push({id:g.g+"_"+n,name:n,cat:g.g}))); (data.recordItems||[]).forEach(n=>{ if(!REC_BUILTIN[n]&&!a.find(x=>x.name===n)) a.push({id:"c_"+n,name:n,cat:"その他"}); }); return a;})(); const REQ=[{name:"生理",cat:"症状"},{name:"余暇活動",cat:"生活・活動"}]; REQ.forEach(r=>{ if(!base.find(x=>x.name===r.name)){ const cc=(data.recCats&&data.recCats.length&&data.recCats.includes(r.cat))?r.cat:(base[0]?base[0].cat:"その他"); base.push({id:"req_"+r.name,name:r.name,cat:cc}); } }); const VARDEF={"余暇活動":{variants:["積極的に参加","笑顔が見られた","楽しまれていた","集中されていた","落ち着いて過ごされた","他者と交流された","自分から取り組まれた","満足された様子"],multi:true},"起床":{variants:["自分で起床","声かけ1回で起床","声かけ数回で起床","時間をかけて起床","なかなか起きられず","早く目覚めていた"],multi:false}}; base=base.map(x=> (VARDEF[x.name] && !(x.variants&&x.variants.length)) ? Object.assign({},x,VARDEF[x.name]) : x ); return base; })();
   const catsOf=(it)=> (it.cats&&it.cats.length)?it.cats:(it.cat?[it.cat]:["その他"]);
   const [sel,setSel]=useState([]);
-  const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n);});
+  const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);});
   const [note,setNote]=useState(""); const [toast,setToast]=useState("");
   const [useTime,setUseTime]=useState(false); const [mDate,setMDate]=useState(iso(new Date())); const [mH,setMH]=useState("16"); const [mM,setMM]=useState("00");
   const [view,setView]=useState("log"); const [photos,setPhotos]=useState(null);
@@ -2093,10 +2128,10 @@ function Records({me,data,persist,reload}){
   useEffect(()=>{ if(!mealEdit) return; const h=async(e)=>{ const items=(e.clipboardData&&e.clipboardData.items)||[]; for(let i=0;i<items.length;i++){ if(items[i].type&&items[i].type.indexOf("image/")===0){ const f=items[i].getAsFile(); if(f){ e.preventDefault(); try{ const img=await compressImage(f,800,0.6); setMealEdit(p=>{ const k=mealPhotoSlot==="b"?"bImgs":"dImgs"; return Object.assign({},p,{[k]:(p[k]||[]).concat(img)}); }); flash("写真を貼り付けました"); }catch(_){} } return; } } }; document.addEventListener("paste",h); return ()=>document.removeEventListener("paste",h); },[mealEdit,mealPhotoSlot]);
   const normSlot=(x)=>{ x=x||{}; const imgs=Array.isArray(x.imgs)?x.imgs.filter(Boolean):(x.img?[x.img]:[]); return {menu:x.menu||"",cook1:x.cook1||"",cook2:x.cook2||"",imgs:imgs,img:imgs[0]||""}; };
   const mealNorm=(v)=>{ v=v||{}; if(v.dinner||v.breakfast) return {dinner:normSlot(v.dinner),breakfast:normSlot(v.breakfast)}; if(v.menu||v.cook1||v.cook2||v.img||v.imgs) return {dinner:normSlot(v),breakfast:normSlot({})}; return {dinner:normSlot({}),breakfast:normSlot({})}; };
-  const mealAuto=(ds)=>{ const bs=new Date(ds+"T15:00:00"); const be=(()=>{const e=addDays(new Date(ds+"T00:00:00"),1);e.setHours(15,0,0,0);return e;})(); const recs=(data.records||[]).filter(r=>{const t=new Date(r.ts);return t>=bs&&t<be;}); const pick=(re)=>recs.filter(r=>re.test(r.item||"")).map(r=>(r.item||"").replace(/^メニュー[^：]*：/,"")).join(" / "); const plan=(data.dayPlans||{})[ds]||{}; const shifts=(data.shifts||[]).filter(s=>s.date===ds); const eve=[plan.s3,plan.s4].filter(Boolean); if(!eve.length){ shifts.filter(s=>s.role==="eve").forEach(s=>{if(s.name&&eve.indexOf(s.name)<0)eve.push(s.name);}); } const night=[plan.s1,plan.s2].filter(Boolean); if(!night.length){ shifts.filter(s=>s.role==="A"||s.role==="B").forEach(s=>{if(s.name&&night.indexOf(s.name)<0)night.push(s.name);}); } const dCooks=eve.length?eve:night; return {dMenu:(plan.menuD||pick(/^メニュー（晩）/)),bMenu:(plan.menuB||pick(/^メニュー（朝）/)),dCook1:dCooks[0]||"",dCook2:dCooks[1]||"",bCook1:night[0]||"",bCook2:night[1]||""}; };
-  const recFood=(ds)=>{ const bs=new Date(ds+"T15:00:00"); const be=addDays(new Date(ds+"T00:00:00"),1); be.setHours(15,0,0,0); const seen={}; const o={d:[],b:[]}; (data.records||[]).forEach(r=>{ if(!r||!r.photoId) return; if(!(/食事/.test(String(r.cat||""))||/写真（食事/.test(r.item||""))) return; const t=new Date(r.ts); if(!(t>=bs&&t<be)) return; if(seen[r.photoId]) return; seen[r.photoId]=1; const nextDay=t.getDate()!==bs.getDate(); (nextDay&&t.getHours()>=4?o.b:o.d).push({id:r.photoId,thumb:r.thumb||"",ts:r.ts}); }); return o; };
+  const mealAuto=(ds)=>{ const bs=new Date(ds+BIZ_T); const be=(()=>{const e=addDays(new Date(ds+"T00:00:00"),1);e.setHours(BIZ_CUT_H,0,0,0);return e;})(); const recs=(data.records||[]).filter(r=>{const t=new Date(r.ts);return t>=bs&&t<be;}); const pick=(re)=>recs.filter(r=>re.test(r.item||"")).map(r=>(r.item||"").replace(/^メニュー[^：]*：/,"")).join(" / "); const plan=(data.dayPlans||{})[ds]||{}; const shifts=(data.shifts||[]).filter(s=>s.date===ds); const eve=[plan.s3,plan.s4].filter(Boolean); if(!eve.length){ shifts.filter(s=>s.role==="eve").forEach(s=>{if(s.name&&eve.indexOf(s.name)<0)eve.push(s.name);}); } const night=[plan.s1,plan.s2].filter(Boolean); if(!night.length){ shifts.filter(s=>s.role==="A"||s.role==="B").forEach(s=>{if(s.name&&night.indexOf(s.name)<0)night.push(s.name);}); } const dCooks=eve.length?eve:night; return {dMenu:(plan.menuD||pick(/^メニュー（晩）/)),bMenu:(plan.menuB||pick(/^メニュー（朝）/)),dCook1:dCooks[0]||"",dCook2:dCooks[1]||"",bCook1:night[0]||"",bCook2:night[1]||""}; };
+  const recFood=(ds)=>{ const bs=new Date(ds+BIZ_T); const be=addDays(new Date(ds+"T00:00:00"),1); be.setHours(BIZ_CUT_H,0,0,0); const seen={}; const o={d:[],b:[]}; (data.records||[]).forEach(r=>{ if(!r||!r.photoId) return; if(!(/食事/.test(String(r.cat||""))||/写真（食事/.test(r.item||""))) return; const t=new Date(r.ts); if(!(t>=bs&&t<be)) return; if(seen[r.photoId]) return; seen[r.photoId]=1; const nextDay=t.getDate()!==bs.getDate(); (nextDay&&t.getHours()>=4?o.b:o.d).push({id:r.photoId,thumb:r.thumb||"",ts:r.ts}); }); return o; };
   const mealView=(ds)=>{ const v=mealView0(ds); const rf=recFood(ds); const add=(x,arr)=>(x.img||!arr.length)?Object.assign({},x,{rec:arr}):Object.assign({},x,{img:arr[0].thumb,rec:arr}); return {dinner:add(v.dinner,rf.d),breakfast:add(v.breakfast,rf.b)}; };
-  const menuRecsOf=(ds,which)=>{ const bs=new Date(ds+"T15:00:00"); const be=addDays(new Date(ds+"T00:00:00"),1); be.setHours(15,0,0,0); return (data.records||[]).filter(r=>{ const t=new Date(r.ts); if(!(t>=bs&&t<be)) return false; const it=String(r.item||""); return (which!=="b"&&/^メニュー（晩）/.test(it))||(which!=="d"&&/^メニュー（朝）/.test(it)); }); };
+  const menuRecsOf=(ds,which)=>{ const bs=new Date(ds+BIZ_T); const be=addDays(new Date(ds+"T00:00:00"),1); be.setHours(BIZ_CUT_H,0,0,0); return (data.records||[]).filter(r=>{ const t=new Date(r.ts); if(!(t>=bs&&t<be)) return false; const it=String(r.item||""); return (which!=="b"&&/^メニュー（晩）/.test(it))||(which!=="d"&&/^メニュー（朝）/.test(it)); }); };
   const menuClear=async(ds,which,ask)=>{ const recs=menuRecsOf(ds,which); const lab=which==="d"?"晩":which==="b"?"朝":"晩・朝"; if(ask&&!confirm(fmtDate(ds)+" の"+lab+"のメニューを取り消しますか？"+(recs.length?("\n（記録一覧の「メニュー」の記録 "+recs.length+"件も削除します）"):"")+"\n\n取り消したあと、正しいメニューを登録し直せます。")) return false; const plans=Object.assign({},data.dayPlans||{}); const cur=Object.assign({},plans[ds]||{}); if(which!=="b") delete cur.menuD; if(which!=="d") delete cur.menuB; plans[ds]=cur; const patch={dayPlans:plans}; const ml=(data.mealLog||{})[ds]; if(ml){ const v=mealNorm(ml); const strip=(x)=>({menu:x.menu,cook1:x.cook1,cook2:x.cook2,imgs:x.imgs}); const nd=strip(v.dinner), nb=strip(v.breakfast); if(which!=="b") nd.menu=""; if(which!=="d") nb.menu=""; patch.mealLog=Object.assign({},data.mealLog||{},{[ds]:{dinner:nd,breakfast:nb}}); } persist(Object.assign({},data,patch)); let ok=true; for(const r of recs){ try{ await recDelete(r.id); }catch(e){ ok=false; } } if(recs.length){ try{ await reload(); }catch(e){} } flash(ok?("メニューを取り消しました（"+lab+"）"):"メニューは取り消しましたが、一部の記録を削除できませんでした"); return true; };
   const useRecPhoto=async(slot,id)=>{ try{ const ph=await sbPhotoFull(id); if(!ph||!ph.image){ flash("写真を読み込めませんでした"); return; } const img=await resizeDataUrl(ph.image,340,0.45); setMealEdit(p=>{ const k=slot==="b"?"bImgs":"dImgs"; const arr=(p[k]||[]); return Object.assign({},p,{[k]:arr.concat(img)}); }); flash("カレンダーの写真に追加しました（保存を押すと確定）"); }catch(e){ flash("写真を読み込めませんでした"); } };
   const [imgView,setImgView]=useState(null);
@@ -2157,7 +2192,7 @@ function Records({me,data,persist,reload}){
   const logDate=useTime?mDate:date;
   const [showAllUsers,setShowAllUsers]=useState(false);
   const setLogDate=(nd)=>{ if(!nd)return; useTime?setMDate(nd):setDate(nd); };
-  const _bs=new Date(logDate+"T15:00:00"); const _be=(()=>{const e=addDays(new Date(logDate+"T00:00:00"),1); e.setHours(15,0,0,0); return e;})();
+  const _bs=new Date(logDate+BIZ_T); const _be=(()=>{const e=addDays(new Date(logDate+"T00:00:00"),1); e.setHours(BIZ_CUT_H,0,0,0); return e;})();
   const log=(data.records||[]).filter(r=>r&&r.ts).filter(r=>{ const t=new Date(r.ts); return t>=_bs && t<_be; }).sort((a,b)=>String(b.ts||"").localeCompare(String(a.ts||"")));
   const logFiltered=(sel.length>0&&!showAllUsers)?log.filter(r=>sel.includes(r.user)||r.user==="全体"):log;
   // 管理者からのひとこと（記録・日誌まとめ・AIには入らない。共有データの adminMsgs に保存）
@@ -2188,7 +2223,7 @@ function Records({me,data,persist,reload}){
   const cleanMenu=(s)=>{ const NUM="[\\d０-９一二三四五六七八九十半½¼¾.．,/／〜~～\\-]+"; const U="(?:ｋｇ|kg|ＫＧ|ｇ|g|Ｇ|グラム|ｸﾞﾗﾑ|㌘|ｍｌ|ml|ｍＬ|ＭＬ|ｃｃ|cc|ＣＣ|ℓ|㍑|ｌ|リットル|個|コ|ｺ|こ|ケ|ヶ|本|枚|切れ|切|尾|杯|皿|玉分|玉|片|房|束|袋|缶|丁|人前|人分|名分|食分|食|匹|膳|カップ|パック|ﾊﾟｯｸ|P|Ｐ|粒|株|把|節|合|斤|つ|ピース|スライス|セット|種|品)"; return String(s||"").replace(/\r/g,"").split(/[\n、,，]/).map(x=>{ let t=x.replace(/^[・\-\s　●○◯■□◆◇※＊*]+/,"").replace(/[\s　]*(?:→|⇒|➔|➡|►|▶|=>|->).*$/,""); t=t.replace(new RegExp("[\\s　]*[（(【\\[][^（）()【】\\[\\]]*?"+NUM+"[\\s　]*"+U+"[^（）()【】\\[\\]]*?[）)】\\]]","gi"),""); t=t.replace(new RegExp("[\\s　]*(?:大さじ|小さじ|おおさじ|こさじ)[\\s　]*"+NUM,"g"),""); t=t.replace(new RegExp("[\\s　]*(?:約|各|計|合計|1人|一人|ひとり|１人|お一人)?[\\s　]*(?:あたり|当たり|当り)?[\\s　]*"+NUM+"[\\s　]*"+U+"(?![a-zA-Zぁ-んァ-ヶ一-龠])(?:[\\s　]*(?:ずつ|づつ|入り|入|分|程度|位|くらい|ぐらい))?","gi"),""); t=t.replace(new RegExp("[\\s　]*[×xXｘＸ✕✖*＊][\\s　]*"+NUM+"(?:[\\s　]*"+U+")?","g"),""); t=t.replace(new RegExp("[（(][\\s　]*"+NUM+"[\\s　]*[）)]","g"),"").replace(/[（(【\[][\s　]*[）)】\]]/g,""); t=t.replace(/[\s　]+[\d０-９]+[\s　]*$/,""); t=t.replace(/(?:何個|なんこ|軟膏|何グラム|何g)$/,""); return t.replace(/^[、,:：\s　]+|[、,:：\s　]+$/g,"").trim(); }).filter(Boolean).join("、"); };
   const onMenuRaw=(v)=>{ setMenuRaw(v); const r=splitMenu(v); setMenuD(cleanMenu(r.dinner)); setMenuB(cleanMenu(r.breakfast)); };
   const pasteMenu=()=>{ const d=cleanMenu(menuD), b=cleanMenu(menuB); if(!d&&!b){ flash("メニューを入力してください"); return; } menuSync(menuFor||date,d,b); setMenuOpen(false); setMenuRaw(""); setMenuD(""); setMenuB(""); flash("メニューを保存しました（食事記録カレンダーにも表示されます）"); };
-  const effDate=useTime?mDate:date; const rplan=(data.dayPlans||{})[effDate]||{}; const dayUsers=(rplan.users&&rplan.users.length)?rplan.users:USERS4;
+  const effDate=useTime?mDate:date; const goalWrite=(u,pk)=>{ setSel([u]); setView("log"); setNote(prev=>{ const rest=String(prev||"").replace(/^【目標：[^】]*】/,""); return "【目標："+pk.tag+"】"+rest; }); setTimeout(()=>{ const el=document.getElementById("recNoteTa"); if(el){ try{ el.scrollIntoView({block:"center",behavior:"smooth"}); }catch(e){} el.focus(); try{ const n=el.value.length; el.setSelectionRange(n,n); }catch(e){} } },120); flash("✏️ "+u+"さんの「"+pk.tag+"」の様子を書いて「＋」で記録してください"); }; const rplan=(data.dayPlans||{})[effDate]||{}; const dayUsers=(rplan.users&&rplan.users.length)?rplan.users:USERS4;
   const USER_COLORS=[{bg:"#F7D9E1",fg:"#B85C7A"},{bg:"#D4ECE2",fg:"#2E8B76"},{bg:"#D9E7F3",fg:"#3D73A6"},{bg:"#F3E6C6",fg:"#A6812F"},{bg:"#E6DBF0",fg:"#7C5EA6"},{bg:"#F8E2D2",fg:"#C06A42"},{bg:"#DEECCF",fg:"#5F8C3C"},{bg:"#F0D9EC",fg:"#A85F94"}];
   const userColor=(u)=>{ let i=dayUsers.indexOf(u); if(i<0){ let h=0; const s=String(u); for(let k=0;k<s.length;k++) h=(h*31+s.charCodeAt(k))>>>0; i=h; } return USER_COLORS[((i%USER_COLORS.length)+USER_COLORS.length)%USER_COLORS.length]; };
   const [mealAsk,setMealAsk]=useState(null);
@@ -2285,7 +2320,7 @@ function Records({me,data,persist,reload}){
         <div className="row-end"><Btn onClick={addCareNote}>登録する</Btn></div>
       </div>}
     </div>}
-    {sel.length>0&&<PlanGoals data={data} me={me} users={sel.filter(u=>dayUsers.includes(u))} date={effDate} onWrite={(u,pk)=>{ setSel([u]); setView("log"); setNote(prev=>{ const rest=String(prev||"").replace(/^【目標：[^】]*】/,""); return "【目標："+pk.tag+"】"+rest; }); setTimeout(()=>{ const el=document.getElementById("recNoteTa"); if(el){ try{ el.scrollIntoView({block:"center",behavior:"smooth"}); }catch(e){} el.focus(); try{ const n=el.value.length; el.setSelectionRange(n,n); }catch(e){} } },120); flash("✏️ "+u+"さんの「"+pk.tag+"」の様子を書いて「＋」で記録してください"); }}/>}
+    {sel.length>0&&<PlanGoals data={data} me={me} users={sel.filter(u=>dayUsers.includes(u))} date={effDate} onWrite={goalWrite}/>}
     <div className="tl-modes" style={{marginBottom:12}}>
       <button className={"seg "+(view==="log"?"on":"")} onClick={()=>setView("log")}>記録</button>
       <button className={"seg "+(view==="album"?"on":"")} onClick={()=>setView("album")}>📷 写真記録</button>
@@ -2414,6 +2449,8 @@ function Records({me,data,persist,reload}){
         {(pl.menuD||pd.length>0)&&<div className="menu-band-l" onClick={()=>setMenuExp(!menuExp)}><span className="mc-tag d">晩</span><span className="menu-band-t">{pl.menuD||"（メニュー未登録）"}</span>{strip(pd,"d")}</div>}
         {(pl.menuB||pb.length>0)&&<div className="menu-band-l" onClick={()=>setMenuExp(!menuExp)}><span className="mc-tag b">朝</span><span className="menu-band-t">{pl.menuB||"（メニュー未登録）"}</span>{strip(pb,"b")}</div>}
       </div>; })()}
+      {/* ver.199: 一覧の上にも訓練目標（選んだ方。未選択ならその日の利用者） */}
+      <div className="goal-above-log"><PlanGoals data={data} me={me} users={(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u))} date={effDate} onWrite={goalWrite}/></div>
       {me.isAdmin&&logFiltered.length>0&&<div className="row-end" style={{marginBottom:6}}><button className="mini-del" style={{padding:"6px 12px",borderRadius:"10px"}} onClick={delAllShown}>🗑 表示中の記録を一括削除</button></div>}
       {logFiltered.length===0&&amsgs.length===0&&<p className="empty">{sel.length>0&&!showAllUsers?"この日の「"+sel.join("・")+"」の記録はありません。":"まだ記録がありません。"}</p>}
       <div className="rec-log">{logMerged.map(r=>{ if(r.__msg){ const m=r; const acks=m.acks||[]; const mine=acks.find(a=>a.name===me.name); return <div key={m.id} id={"am_"+m.id} className={"am-row"+((mine||m.by===me.name)?"":" am-new")}>
@@ -2803,7 +2840,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.198〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.199〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -3194,7 +3231,7 @@ function TimelineEdit({data,persist}){
 function Schedule({me,data,persist}){
   const DAY_START=15*60+30, DAY_END=33*60+30, TOTAL=DAY_END-DAY_START, HEAD=42, AXIS=46, COL=106;
   const axisMin=(t)=>{ const m=toMin(t); return m<DAY_START ? m+1440 : m; };
-  const [mode,setMode]=useState("overview"); const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n);});
+  const [mode,setMode]=useState("overview"); const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);});
   const [edit,setEdit]=useState(false); const [now,setNow]=useState(new Date()); const [sel,setSel]=useState(null); const [dpOpen,setDpOpen]=useState(false);
   const [sEdit,setSEdit]=useState(null);
   const saveSEdit=()=>{ const e=sEdit; if(!(e.title||"").trim())return; const amE=(t)=>{const m=toMin(t);return m<(15*60+30)?m+1440:m;}; if(amE(e.end)<amE(e.start)){ alert("終了は開始より前にはできません。"); return; } persist(Object.assign({},data,{timeline:(data.timeline||[]).map(b=>b.id===e.id?Object.assign({},b,{role:e.role,start:e.start,end:e.end,title:e.title.trim(),detail:(e.detail||"").trim(),video:(e.video||"").trim()}):b)})); setSEdit(null); };
@@ -3614,8 +3651,8 @@ function Shifts({me,data,persist}){
   useEffect(()=>{ if(!jump) return; const go=()=>{ try{ const el=document.getElementById("shiftday-"+iso(new Date())); if(!el) return; const h=document.querySelector("header.ins-head"), nv=document.querySelector("nav.tabs"); const off=((h&&h.offsetHeight)||53)+((nv&&nv.offsetHeight)||64)+8; window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+window.scrollY-off)); }catch(e){} }; const t1=setTimeout(go,60), t2=setTimeout(go,350); return ()=>{ clearTimeout(t1); clearTimeout(t2); }; },[jump]);
   const [open,setOpen]=useState(false); const [editId,setEditId]=useState(null);
   const openEdit=(s)=>{ setForm({date:s.date,name:s.name,role:s.role,start:s.start,end:s.end,note:s.note||"",nameMode:(s.help?"free":"list")}); setEditId(s.id); setOpen(true); };
-  const [form,setForm]=useState({date:(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n);})(),name:"",role:"A",start:"15:30",end:"09:30",note:""});
-  const todayShift=()=>{ const n=new Date(); return (n.getHours()*60+n.getMinutes())<(15*60)?iso(addDays(n,-1)):iso(n); };
+  const [form,setForm]=useState({date:(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);})(),name:"",role:"A",start:"15:30",end:"09:30",note:""});
+  const todayShift=()=>{ const n=new Date(); return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n); };
   const [resNames,setResNames]=useState([]);
   useEffect(()=>{ (async()=>{ if(!SB_ON) return; try{ const rows=await resList(); setResNames(rows.map(r=>r.data&&r.data.name).filter(Boolean)); }catch(e){} })(); },[]);
   const allUsers=Array.from(new Set([].concat(resNames,(data.userList||[])).filter(Boolean)));
@@ -3644,6 +3681,15 @@ function Shifts({me,data,persist}){
     setForm(Object.assign({},form,{note:""}));
   };
   const remove=(id)=>{ if(!confirm("このシフトを削除しますか？"))return; persist({...data,shifts:data.shifts.filter(s=>s.id!==id)}); };
+  /* ver.199: 夜勤A／Bの入れ替え（スタッフも可）。同じ日にもう一方がいれば入れ替え、支援員1・2の名前も合わせる */
+  const swapAB=(sh)=>{ const to=sh.role==="A"?"B":"A"; const other=(data.shifts||[]).find(x=>x.date===sh.date&&x.id!==sh.id&&x.role===to); if(!confirm(sh.name+"さんを「夜勤"+to+"」に変更します"+(other?("。\n"+other.name+"さんは「夜勤"+sh.role+"」になります"):"")+"。よろしいですか？")) return; const chg={by:me.name,at:new Date().toISOString()}; const shifts=(data.shifts||[]).map(x=>x.id===sh.id?Object.assign({},x,{role:to,abChg:chg}):(other&&x.id===other.id?Object.assign({},x,{role:sh.role,abChg:chg}):x)); const dp=Object.assign({},data.dayPlans||{}); const cur=Object.assign({},dp[sh.date]||{}); const a=shifts.find(x=>x.date===sh.date&&x.role==="A"), b=shifts.find(x=>x.date===sh.date&&x.role==="B"); if(cur.s1||cur.s2||a||b){ cur.s1=a?a.name:""; cur.s2=b?b.name:""; dp[sh.date]=cur; } persist(Object.assign({},data,{shifts,dayPlans:dp})); };
+  /* ver.199: 夜勤A／Bの回数集計 */
+  const ymNow=iso(new Date()).slice(0,7); const fyNow=(()=>{ const n=new Date(); return (n.getMonth()+1)>=4?n.getFullYear():n.getFullYear()-1; })();
+  const [abMode,setAbMode]=useState("month"); const [abM,setAbM]=useState(ymNow); const [abFy,setAbFy]=useState(fyNow); const [abFrom,setAbFrom]=useState(()=>{ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return iso(d).slice(0,7); }); const [abTo,setAbTo]=useState(ymNow);
+  const abRange=abMode==="month"?[abM,abM]:abMode==="fy"?[abFy+"-04",(abFy+1)+"-03"]:(abFrom<=abTo?[abFrom,abTo]:[abTo,abFrom]);
+  const abStats=(()=>{ const first={}, cnt={}; (data.shifts||[]).forEach(x=>{ if(!x||!x.name||!x.date) return; const nm=String(x.name).trim(); const ym=x.date.slice(0,7); if(!first[nm]||ym<first[nm]) first[nm]=ym; if(x.role!=="A"&&x.role!=="B") return; if(ym<abRange[0]||ym>abRange[1]) return; const c=cnt[nm]||(cnt[nm]={A:0,B:0,help:!!x.help}); c[x.role]++; }); const rows=Object.keys(cnt).map(nm=>({nm,A:cnt[nm].A,B:cnt[nm].B,help:cnt[nm].help,first:first[nm]})).sort((a,b)=>(b.A+b.B)-(a.A+a.B)||a.nm.localeCompare(b.nm,"ja")); return {rows,tA:rows.reduce((t,r)=>t+r.A,0),tB:rows.reduce((t,r)=>t+r.B,0)}; })();
+  const ymLabel=(ym)=>ym?(ym.slice(0,4)+"年"+Number(ym.slice(5))+"月"):"";
+  const fyList=(()=>{ const ys=new Set([fyNow]); (data.shifts||[]).forEach(x=>{ if(x&&x.date){ const y=+x.date.slice(0,4), m=+x.date.slice(5,7); ys.add(m>=4?y:y-1); } }); return Array.from(ys).sort((a,b)=>b-a); })();
   return <Section title="利用者予定／職員シフト" note="上段に利用者の予定、下段に職員の勤務予定を表示します。利用者予定は全職員が、職員シフトは管理者が登録できます。">
     <div className="week-nav">
       <Btn kind="ghost2" onClick={()=>setWeekStart(addDays(weekStart,-7))}>‹ 前の週</Btn>
@@ -3670,10 +3716,25 @@ function Shifts({me,data,persist}){
           <div key={s.id} className="shift-item">
             <span className="shift-time">{s.start}–{s.end}</span>{s.role&&<span className="chip">{({A:"夜勤A",B:"夜勤B",nightonly:"夜勤のみ",eve:"夕勤",event:"イベント",day:"日勤",other:"その他"})[s.role]||""}</span>}<span>{s.name}</span>{s.help&&<span className="proxy-tag">ヘルプ</span>}
             {s.note&&<span className="shift-note">{s.note}</span>}
+            {(s.role==="A"||s.role==="B")&&<button className="ab-swap" onClick={()=>swapAB(s)} title="夜勤AとBを入れ替える">A⇄B</button>}
+            {s.abChg&&<span className="ab-chg">変更：{String(s.abChg.by||"").split(/[\s　]/)[0]}</span>}
             {me.isAdmin&&<button className="mini-key" onClick={()=>openEdit(s)}>✎</button>}{me.isAdmin&&<button className="mini-del" onClick={()=>remove(s.id)}>🗑</button>}
           </div>))}
       </div>;
     })}
+    <div className="ab-sum">
+      <div className="ab-sum-h">🌙 夜勤A・Bの回数</div>
+      <div className="ab-modes">{[["month","月"],["fy","年度"],["range","期間"]].map(([v,l])=><button key={v} className={"ab-mode"+(abMode===v?" on":"")} onClick={()=>setAbMode(v)}>{l}</button>)}</div>
+      {abMode==="month"&&<div className="ab-pick"><button className="link-btn" onClick={()=>{ const d=new Date(abM+"-01T00:00:00"); d.setMonth(d.getMonth()-1); setAbM(iso(d).slice(0,7)); }}>‹ 前月</button><input type="month" value={abM} onChange={e=>e.target.value&&setAbM(e.target.value)}/><button className="link-btn" onClick={()=>{ const d=new Date(abM+"-01T00:00:00"); d.setMonth(d.getMonth()+1); setAbM(iso(d).slice(0,7)); }}>次月 ›</button></div>}
+      {abMode==="fy"&&<div className="ab-pick"><select value={abFy} onChange={e=>setAbFy(Number(e.target.value))}>{fyList.map(y=><option key={y} value={y}>{y}年度（{y}年4月〜{y+1}年3月）</option>)}</select></div>}
+      {abMode==="range"&&<div className="ab-pick"><input type="month" value={abFrom} onChange={e=>e.target.value&&setAbFrom(e.target.value)}/><span>〜</span><input type="month" value={abTo} onChange={e=>e.target.value&&setAbTo(e.target.value)}/></div>}
+      <div className="tiny" style={{margin:"4px 0 6px"}}>集計：{ymLabel(abRange[0])}{abRange[0]!==abRange[1]?("〜"+ymLabel(abRange[1])):""}（職員シフトに登録された「夜勤A」「夜勤B」の回数）</div>
+      {abStats.rows.length===0?<p className="empty" style={{margin:"6px 0"}}>この期間の夜勤A・Bの登録はありません。</p>:<table className="tbl ab-tbl"><thead><tr><th>職員</th><th>夜勤A</th><th>夜勤B</th><th>合計</th><th>記録の始まり</th></tr></thead><tbody>
+        {abStats.rows.map(r=><tr key={r.nm}><td className="ab-nm">{r.nm}{r.help&&<span className="proxy-tag">ヘルプ</span>}</td><td className="ab-n a">{r.A}</td><td className="ab-n b">{r.B}</td><td className="ab-n t">{r.A+r.B}</td><td className="ab-first">{ymLabel(r.first)}{r.first&&r.first>abRange[0]?<span className="ab-mid">途中から</span>:null}</td></tr>)}
+        <tr className="ab-total"><td>合計</td><td className="ab-n a">{abStats.tA}</td><td className="ab-n b">{abStats.tB}</td><td className="ab-n t">{abStats.tA+abStats.tB}</td><td></td></tr>
+      </tbody></table>}
+      <p className="tiny" style={{marginTop:6}}>「記録の始まり」は、その方の勤務（夜勤以外も含む）が職員シフトに初めて登録されている月です。集計期間の途中から始まった方には「途中から」と表示します。</p>
+    </div>
     <div style={{height:"60vh"}} aria-hidden="true"></div>
     {open&&<Modal title={editId?"シフトを編集":"シフトを追加"} tint="#C9788F" onClose={()=>{setOpen(false);setEditId(null);}}>
       <Field label="日付" type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/>
@@ -3771,9 +3832,9 @@ function VisitsView({me,data,reload}){
   const dash=<span style={{color:"#B9A7AD",fontWeight:400}}>—</span>;
   const [ed,setEd]=useState(null); const [busy,setBusy]=useState(false); const [toast,setToast]=useState("");
   const flash=(t)=>{ setToast(t); setTimeout(()=>setToast(""),1800); };
-  const defDay=()=>{ const n=new Date(); return (n.getHours()<15)?iso(addDays(n,-1)):iso(n); };
+  const defDay=()=>{ const n=new Date(); return (n.getHours()<BIZ_CUT_H)?iso(addDays(n,-1)):iso(n); };
   const openAdd=(day)=>setEd({day:day||defDay(),type:"来所",time:""});
-  const tsOf=(day,time)=>{ const m=String(time||"").match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1], mi=+m[2]; const d=new Date(day+"T00:00:00"); if(h<15) d.setDate(d.getDate()+1); d.setHours(h,mi,0,0); return d.toISOString(); };
+  const tsOf=(day,time)=>{ const m=String(time||"").match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1], mi=+m[2]; const d=new Date(day+"T00:00:00"); if(h<BIZ_CUT_H) d.setDate(d.getDate()+1); d.setHours(h,mi,0,0); return d.toISOString(); };
   const addOne=async()=>{ const ts=tsOf(ed.day,ed.time); if(!ts){ flash("時刻を入力してください"); return; } if(!SB_ON){ flash("共有DBが必要です"); return; } setBusy(true); try{ await recAdd({id:uid(),ts,user:cur,item:ed.type,by:(me&&me.name)||"",manual:true}); await reload(); setEd(Object.assign({},ed,{time:""})); flash(ed.type+" "+ed.time+" を追加しました"); }catch(e){ flash("保存に失敗しました"); } setBusy(false); };
   const delOne=async(r)=>{ if(!confirm(recHM(r.ts)+" の「"+r.item+"」を削除しますか？"))return; setBusy(true); try{ await recDelete(r.id); await reload(); flash("削除しました"); }catch(e){ flash("削除に失敗しました"); } setBusy(false); };
   const dayRecs=ed?((all.find(o=>o.day===ed.day)||{}).recs||[]):[];
@@ -4053,8 +4114,8 @@ function planWarnings(ds,users,prefs,contacts){ const out=[]; if(!ds) return out
 
 /* ===== 来所・帰宅／AI相談の共通処理 ===== */
 const _p2=(x)=>String(x).padStart(2,"0");
-// 利用日：15時より前の記録は「前日の利用日」に含める（夕方来所〜翌朝帰宅を1日として扱う）
-const recBizDay=(ts)=>{ const d=new Date(ts); if(isNaN(d)) return ""; if(d.getHours()<15) d.setDate(d.getDate()-1); return d.getFullYear()+"-"+_p2(d.getMonth()+1)+"-"+_p2(d.getDate()); };
+// 利用日：12時より前の記録は「前日の利用日」に含める（夕方来所〜翌朝帰宅を1日として扱う）
+const recBizDay=(ts)=>{ const d=new Date(ts); if(isNaN(d)) return ""; if(d.getHours()<BIZ_CUT_H) d.setDate(d.getDate()-1); return d.getFullYear()+"-"+_p2(d.getMonth()+1)+"-"+_p2(d.getDate()); };
 const recHM=(ts)=>{ const d=new Date(ts); return isNaN(d)?"":(_p2(d.getHours())+":"+_p2(d.getMinutes())); };
 const recIsIn=(r)=>/^来所/.test(String(r.item||"")); const recIsOut=(r)=>/^帰宅/.test(String(r.item||""));
 const recIsWake=(r)=>/^起床/.test(String(r.item||""));
