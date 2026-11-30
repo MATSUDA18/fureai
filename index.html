@@ -840,7 +840,8 @@ async function sbSaveRaw(d2,ts){ const body=JSON.stringify({id:1,data:d2,updated
 async function sbSave(data,ts){ const t=Object.assign({},data); delete t.records; let d2=t; if(data&&data.photoExt){ d2=JSON.parse(JSON.stringify(t)); await externPhotosWalk(d2); } await sbSaveRaw(d2,ts); return d2; }
 let _recLastCreated=null;
 function _recNoteCreated(j){ (j||[]).forEach(x=>{ if(x&&x.created&&(!_recLastCreated||x.created>_recLastCreated)) _recLastCreated=x.created; }); }
-async function recFetch(){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/records?select=rec,created&order=ts.desc&limit=3000`); if(!r.ok) throw new Error("rec list "+r.status); const j=await r.json(); _recNoteCreated(j); return j.map(x=>x.rec).filter(Boolean); }
+/* ver.198: サーバーは1回に最大1000件しか返さないため、1000件ずつ全部取りきる（以前は古い記録が表示されなかった） */
+async function recFetch(){ const PG=1000; let all=[]; for(let pg=0;pg<50;pg++){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/records?select=rec,created&order=ts.desc,id.asc&limit=${PG}&offset=${pg*PG}`,{timeoutMs:60000}); if(!r.ok) throw new Error("rec list "+r.status); const j=await r.json(); all=all.concat(j||[]); if(!j||j.length<PG) break; } _recNoteCreated(all); return all.map(x=>x.rec).filter(Boolean); }
 /* ver.195: 電波の弱い場所向け。12秒ごとの確認は「前回以降に増えた記録だけ」を取る（全件＝約0.5MBを毎回取らない） */
 async function recFetchSince(since){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/records?select=rec,created&created=gte.${encodeURIComponent(since)}&order=created.asc&limit=500`); if(!r.ok) throw new Error("rec since "+r.status); const j=await r.json(); _recNoteCreated(j); return j.map(x=>x.rec).filter(Boolean); }
 function recMerge(list,adds){ if(!adds||!adds.length) return list||[]; const m=new Map(); (list||[]).forEach(r=>{ if(r&&r.id) m.set(r.id,r); }); adds.forEach(r=>{ if(r&&r.id) m.set(r.id,r); }); return Array.from(m.values()).sort((a,b)=>String(b.ts||"").localeCompare(String(a.ts||""))); }
@@ -2605,9 +2606,9 @@ function App(){
   const tsRef=useRef(null);
   const [sbAuthed,setSbAuthed]=useState(()=>!SB_ON||!!authLoad());
   const lastFullRef=useRef(0);
-  /* ver.195: opt.add=今この端末で保存した記録（すぐ画面に出す）／opt.light=増えた分だけ確認。3分に1回は全件で整合をとる */
+  /* ver.195: opt.add=今この端末で保存した記録（すぐ画面に出す）／opt.light=増えた分だけ確認。10分に1回は全件で整合をとる */
   const recView=(list)=>recMerge((list||[]).filter(r=>r&&!_recGone.has(r.id)),obRecs());
-  const refreshRecords=async(opt)=>{ if(!SB_ON) return; opt=opt||{}; setData(prev=>prev?Object.assign({},prev,{records:recView(recMerge(prev.records,opt.add||[]))}):prev); const light=(opt.light||opt.add)&&_recLastCreated&&(Date.now()-lastFullRef.current<180000); try{ if(light){ const since=new Date(new Date(_recLastCreated).getTime()-60000).toISOString(); const rows=await recFetchSince(since); if(rows.length) setData(prev=>prev?Object.assign({},prev,{records:recView(recMerge(prev.records,rows))}):prev); } else { const rows=await recFetch(); lastFullRef.current=Date.now(); _recGone.clear(); setData(prev=>prev?Object.assign({},prev,{records:recView(rows)}):prev); } }catch(e){} };
+  const refreshRecords=async(opt)=>{ if(!SB_ON) return; opt=opt||{}; setData(prev=>prev?Object.assign({},prev,{records:recView(recMerge(prev.records,opt.add||[]))}):prev); const light=(opt.light||opt.add)&&_recLastCreated&&(Date.now()-lastFullRef.current<600000); try{ if(light){ const since=new Date(new Date(_recLastCreated).getTime()-60000).toISOString(); const rows=await recFetchSince(since); if(rows.length) setData(prev=>prev?Object.assign({},prev,{records:recView(recMerge(prev.records,rows))}):prev); } else { const rows=await recFetch(); lastFullRef.current=Date.now(); _recGone.clear(); setData(prev=>prev?Object.assign({},prev,{records:recView(rows)}):prev); } }catch(e){} };
   const [netBad,setNetBad]=useState(false); const [obN,setObN]=useState(()=>obLoad().length);
   useEffect(()=>{ const f=()=>setNetBad(_net.bad); const g=()=>setObN(obLoad().length); _net.ls.add(f); _ob.ls.add(g); const kick=()=>{ obFlush().then(()=>{ if(!obLoad().length) refreshRecords({light:true}); }); }; const iv=setInterval(()=>{ if(obLoad().length) kick(); },8000); window.addEventListener("online",kick); if(obLoad().length) setTimeout(kick,1500); return ()=>{ _net.ls.delete(f); _ob.ls.delete(g); clearInterval(iv); window.removeEventListener("online",kick); }; },[]);
   const [alarm,setAlarm]=useState(null);
@@ -2802,7 +2803,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.197〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.198〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
