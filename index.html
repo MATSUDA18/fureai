@@ -699,6 +699,11 @@
   .goal-lab.me{background:#FFE9EF;color:#B25E77;}
   .goal-lab.st{background:#E6F2E9;color:#3F7A52;}
 .goal-lab.gi{background:#E8EEFA;color:#3E5A86;}
+.ms-tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;}
+.mask-modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.crop-tool.on{background:#C9788F;color:#fff;border-color:#C9788F;}
+.mask-wrap{background:#222;border-radius:10px;overflow:hidden;text-align:center;}
+.mask-cv{max-width:100%;max-height:62vh;display:block;margin:0 auto;touch-action:none;cursor:crosshair;}
 .ab-swap{border:1px solid #C9B6E4;background:#F5EFFC;color:#6E4FA0;border-radius:8px;font-size:11.5px;font-weight:700;padding:3px 7px;margin-left:4px;cursor:pointer;white-space:nowrap;}
 .ab-chg{font-size:10.5px;color:#8A6BB5;margin-left:4px;white-space:nowrap;}
 .ab-sum{margin:18px 0 8px;padding:12px;border:1px solid #E3D3F0;border-radius:14px;background:#FBF8FE;}
@@ -1724,6 +1729,32 @@ function Nisshi({me,data,persist}){
     {toast2&&<div className="toast">{toast2}</div>}
   </Section>;
 }
+/* ver.200: 写真の一部を隠す（モザイク／塗りつぶし）。指でなぞった四角の範囲を加工する */
+function MaskModal({src,onCancel,onDone}){
+  const cRef=useRef(null); const baseRef=useRef(null); const hist=useRef([]); const drag=useRef(null);
+  const [mode,setMode]=useState("mosaic"); const [n,setN]=useState(0); const [ok,setOk]=useState(false);
+  useEffect(()=>{ const im=new Image(); im.onload=()=>{ const mx=1400; let w=im.naturalWidth||im.width, h=im.naturalHeight||im.height; const r=Math.min(1,mx/Math.max(w,h)); w=Math.round(w*r); h=Math.round(h*r); const c=cRef.current; if(!c) return; c.width=w; c.height=h; c.getContext("2d").drawImage(im,0,0,w,h); baseRef.current=c.getContext("2d").getImageData(0,0,w,h); setOk(true); }; im.src=src; },[src]);
+  const pt=(e)=>{ const c=cRef.current; const r=c.getBoundingClientRect(); const t=(e.touches&&e.touches[0])||(e.changedTouches&&e.changedTouches[0])||e; return {x:Math.max(0,Math.min(c.width,(t.clientX-r.left)*c.width/r.width)),y:Math.max(0,Math.min(c.height,(t.clientY-r.top)*c.height/r.height))}; };
+  const redraw=(rect)=>{ const c=cRef.current; const g=c.getContext("2d"); g.putImageData(hist.current.length?hist.current[hist.current.length-1]:baseRef.current,0,0); if(rect){ g.save(); g.strokeStyle="#ff3b6b"; g.lineWidth=Math.max(3,c.width/200); g.setLineDash([12,8]); g.strokeRect(rect.x,rect.y,rect.w,rect.h); g.restore(); } };
+  const norm=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)});
+  const apply=(rc)=>{ const c=cRef.current; const g=c.getContext("2d"); redraw(null); if(rc.w<6||rc.h<6) return; const x=Math.round(rc.x), y=Math.round(rc.y), w=Math.round(rc.w), h=Math.round(rc.h);
+    if(mode==="fill"){ g.fillStyle="#3a3a3a"; g.fillRect(x,y,w,h); }
+    else { const bs=Math.max(10,Math.round(Math.max(c.width,c.height)/25)); const d=g.getImageData(x,y,w,h); for(let by=0;by<h;by+=bs){ for(let bx=0;bx<w;bx+=bs){ let r=0,gg=0,b=0,k=0; for(let yy=by;yy<Math.min(by+bs,h);yy++){ for(let xx=bx;xx<Math.min(bx+bs,w);xx++){ const i=(yy*w+xx)*4; r+=d.data[i]; gg+=d.data[i+1]; b+=d.data[i+2]; k++; } } r=r/k; gg=gg/k; b=b/k; for(let yy=by;yy<Math.min(by+bs,h);yy++){ for(let xx=bx;xx<Math.min(bx+bs,w);xx++){ const i=(yy*w+xx)*4; d.data[i]=r; d.data[i+1]=gg; d.data[i+2]=b; } } } } g.putImageData(d,x,y); }
+    hist.current.push(g.getImageData(0,0,c.width,c.height)); setN(hist.current.length); };
+  const down=(e)=>{ if(!ok) return; e.preventDefault(); drag.current={a:pt(e)}; };
+  const move=(e)=>{ if(!drag.current) return; e.preventDefault(); drag.current.b=pt(e); redraw(norm(drag.current.a,drag.current.b)); };
+  const up=(e)=>{ if(!drag.current) return; e.preventDefault(); const d=drag.current; drag.current=null; const b=d.b||pt(e); apply(norm(d.a,b)); };
+  const undo=()=>{ hist.current.pop(); setN(hist.current.length); redraw(null); };
+  const done=()=>{ try{ onDone(cRef.current.toDataURL("image/jpeg",0.85)); }catch(e){ onDone(src); } };
+  return <div className="ov" style={{zIndex:130}}><div className="modal" style={{maxWidth:"520px"}}>
+    <div className="modal-head" style={{background:"#C9788F"}}><span>写真の一部を隠す</span><button className="icon-btn" onClick={onCancel}>×</button></div>
+    <div className="modal-body">
+      <div className="mask-modes"><button className={"crop-tool"+(mode==="mosaic"?" on":"")} onClick={()=>setMode("mosaic")}>▦ モザイク</button><button className={"crop-tool"+(mode==="fill"?" on":"")} onClick={()=>setMode("fill")}>■ 塗りつぶし</button><button className="crop-tool" disabled={!n} onClick={undo}>↶ 1つ戻す</button></div>
+      <div className="mask-wrap"><canvas ref={cRef} className="mask-cv" onMouseDown={down} onMouseMove={move} onMouseUp={up} onMouseLeave={up} onTouchStart={down} onTouchMove={move} onTouchEnd={up}/>{!ok&&<p className="tiny">読み込み中…</p>}</div>
+      <p className="tiny">隠したいところ（顔・名前・書類など）を<b>指でなぞって四角く囲む</b>と、その範囲が{mode==="fill"?"塗りつぶされ":"モザイクになり"}ます。何か所でもできます。</p>
+      <div className="row-end"><Btn kind="ghost2" onClick={onCancel}>キャンセル</Btn><Btn onClick={done}>これで決定</Btn></div>
+    </div></div></div>;
+}
 function CropModal({src,onCancel,onDone}){
   const imgRef=useRef(null); const cRef=useRef(null);
   useEffect(()=>{ let c; const t=setTimeout(()=>{ try{ if(imgRef.current&&window.Cropper){ c=new window.Cropper(imgRef.current,{viewMode:0,autoCropArea:1,background:false,responsive:true,zoomOnTouch:true,zoomOnWheel:true,minContainerHeight:260}); cRef.current=c; } }catch(e){} },60); return ()=>{ clearTimeout(t); if(cRef.current){ try{cRef.current.destroy();}catch(e){} } }; },[]);
@@ -2139,7 +2170,7 @@ function Records({me,data,persist,reload}){
   const addMealImg=(ds,slot,img)=>{ const cur=mealNorm((data.mealLog||{})[ds]); const strip=(x)=>({menu:x.menu,cook1:x.cook1,cook2:x.cook2,imgs:(x.imgs||[]).slice()}); const d=strip(cur.dinner), b=strip(cur.breakfast); (slot==="b"?b:d).imgs.push(img); const pl=(data.dayPlans||{})[ds]||{}; if(!d.menu&&pl.menuD) d.menu=pl.menuD; if(!b.menu&&pl.menuB) b.menu=pl.menuB; persist(Object.assign({},data,{mealLog:Object.assign({},data.mealLog||{},{[ds]:{dinner:d,breakfast:b}})})); };
   const onMealCam=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; const t=mcTarget.current; if(!f||!t) return; setMcBusy(true); try{ const img=await compressImage(f,640,0.6); addMealImg(t.ds,t.slot,img); flash("✓ "+(t.slot==="b"?"朝食":"夕食")+"の写真を保存しました"); }catch(err){ flash("写真を読み込めませんでした。もう一度お試しください"); } setMcBusy(false); };
   const openSlotShare=async(ds,slot,ph)=>{ const v=mealView(ds)[slot==="b"?"breakfast":"dinner"]; const menu=(v&&v.menu)||mealMenuOf(data,ds,slot); const st={ds,slot,text:mealShareText(slot,menu,mealStaffOf(data,ds,slot)),src:ph&&ph.src||"",loading:!!(ph&&ph.photoId)}; setMShare(st); if(ph&&ph.photoId){ let src=""; try{ const p=await sbPhotoFull(ph.photoId); src=(p&&p.image)||""; }catch(e){} setMShare(Object.assign({},st,{src:src||ph.thumb||"",loading:false})); } };
-  const [mShare,setMShare]=useState(null);
+  const [mShare,setMShare]=useState(null); const [msEdit,setMsEdit]=useState(""); const msPickRef=useRef(null);
   const isMealRec=(r)=>/^(メニュー（(晩|朝)）|食事|📷 写真（食事）|(夕食|朝食)[　 ]*(主食|副食|完食|開始|終了|[：:（(]))/.test(String(r&&r.item||""));
   const openMealShare=async(r)=>{ const it=String(r.item||""); let x=mealSlotOfTs(r.ts); if(!x) return; if(/^メニュー（晩）|^夕食[　 ]*(主食|副食|完食|開始|終了|[：:（(])/.test(it)) x={ds:recBizDay(r.ts)||x.ds,slot:"d"}; else if(/^メニュー（朝）|^朝食[　 ]*(主食|副食|完食|開始|終了|[：:（(])/.test(it)) x={ds:recBizDay(r.ts)||x.ds,slot:"b"};
     const v=mealView(x.ds)[x.slot==="b"?"breakfast":"dinner"]; const menu=(v&&v.menu)||mealMenuOf(data,x.ds,x.slot); const st={ds:x.ds,slot:x.slot,text:mealShareText(x.slot,menu,mealStaffOf(data,x.ds,x.slot)),src:"",loading:true}; setMShare(st);
@@ -2576,8 +2607,18 @@ function Records({me,data,persist,reload}){
     {mealAsk&&<div className="meal-ask"><span>🍽 食事開始を記録しました</span><Btn onClick={()=>{setMealAsk(null);startPhoto("食事メニュー");}}>📷 食事の写真を撮る</Btn><button className="meal-ask-x" onClick={()=>setMealAsk(null)} aria-label="閉じる">✕</button></div>}
     {mShare&&<Modal title={"📤 LINEなどに送る（"+(mShare.slot==="b"?"朝食":"夕食")+"）"} tint="#C9788F" onClose={()=>setMShare(null)}>
       {mShare.loading?<p className="tiny">写真を読み込んでいます…</p>:(mShare.src?<img className="canSave" src={mShare.src} style={{width:"100%",borderRadius:12}} alt="食事の写真"/>:<p className="tiny" style={{color:"#B07A2E"}}>この{mShare.slot==="b"?"朝食":"夕食"}の写真はありません。メニューの文だけを送れます（写真は食事記録カレンダーか、記録の「📷 食事」で登録できます）。</p>)}
+      {!mShare.loading&&<div className="ms-tools">
+        {mShare.src&&<button className="crop-tool" onClick={()=>setMsEdit("crop")}>✂️ 切り取り・回転</button>}
+        {mShare.src&&<button className="crop-tool" onClick={()=>setMsEdit("mask")}>▦ 一部を隠す</button>}
+        <button className="crop-tool" onClick={()=>msPickRef.current&&msPickRef.current.click()}>🖼 アルバムから選ぶ</button>
+        {mShare.orig&&mShare.src!==mShare.orig&&<button className="crop-tool" onClick={()=>setMShare(Object.assign({},mShare,{src:mShare.orig}))}>⟲ 元の写真に戻す</button>}
+      </div>}
+      <input ref={msPickRef} type="file" accept="image/*" style={{display:"none"}} onChange={async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return; try{ const url=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); }); const small=await resizeDataUrl(url,1600,0.85); setMShare(m=>m?Object.assign({},m,{src:small,orig:m.orig||m.src||small}):m); }catch(err){ flash("写真を読み込めませんでした"); } }}/>
+      {!mShare.loading&&mShare.src&&<p className="tiny" style={{margin:"2px 0 6px"}}>ここでの切り取り・隠す・選び直しは<b>送る写真だけ</b>に使います（アプリに保存された写真は変わりません）。</p>}
       {!mShare.loading&&<PhotoShare src={mShare.src} name={mShare.slot==="b"?"朝食":"夕食"} text={mShare.text}/>}
     </Modal>}
+    {mShare&&msEdit==="crop"&&mShare.src&&<CropModal src={mShare.src} onCancel={()=>setMsEdit("")} onDone={u=>{ setMShare(m=>m?Object.assign({},m,{src:u,orig:m.orig||m.src}):m); setMsEdit(""); }}/>}
+    {mShare&&msEdit==="mask"&&mShare.src&&<MaskModal src={mShare.src} onCancel={()=>setMsEdit("")} onDone={u=>{ setMShare(m=>m?Object.assign({},m,{src:u,orig:m.orig||m.src}):m); setMsEdit(""); }}/>}
     {imgView&&<Modal title={imgView.slot==="b"?"朝食の写真":"夕食の写真"} tint="#C9788F" onClose={()=>setImgView(null)}><img className="canSave" src={imgView.src} style={{width:"100%",borderRadius:12}} alt="食事の写真"/><PhotoShare src={imgView.src} name={imgView.slot==="b"?"朝食":"夕食"} text={mealShareText(imgView.slot,(mealEdit&&mealEdit[imgView.slot==="b"?"bMenu":"dMenu"])||(mealEdit?mealMenuOf(data,mealEdit.date,imgView.slot):""),mealEdit?mealStaffOf(data,mealEdit.date,imgView.slot):"")}/></Modal>}
     {mealEdit&&<Modal title={(()=>{const d=new Date(mealEdit.date+"T00:00:00");return (d.getMonth()+1)+"月"+d.getDate()+"日（"+["日","月","火","水","木","金","土"][d.getDay()]+"）の食事記録";})()} tint="#C9788F" onClose={()=>setMealEdit(null)}>
       <div className="row-between" style={{marginBottom:6,flexWrap:"wrap",gap:6}}><button className="link-btn" onClick={()=>setMealBulkOpen(v=>!v)}>{mealBulkOpen?"▲ まとめ貼り付けを閉じる":"🍱 晩・朝まとめて貼り付け"}</button><button className="link-btn" onClick={mealReAuto}>⟳ シフト・配食メニューから自動反映</button></div>
@@ -2840,7 +2881,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.199〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.200〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
