@@ -702,6 +702,22 @@
 .ph-src{display:flex;gap:6px;margin-bottom:8px;}
 .ph-src button{flex:1;padding:10px 4px;border:1.5px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
 .ph-src button.on{background:#C9788F;border-color:#C9788F;color:#fff;}
+.bulk-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 6px;flex-wrap:wrap;}
+.bulk-bar>span{font-weight:800;color:#B0607A;font-size:13px;margin-right:auto;}
+.bulk-start{border:1px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:10px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;}
+.bulk-grp{display:block;width:100%;text-align:left;border:1px dashed #D9A3B5;background:#FFF5F8;color:#B0607A;border-radius:10px;padding:6px 10px;font-size:12.5px;font-weight:700;margin:6px 0 2px;cursor:pointer;}
+.bulk-pick{display:flex;align-items:center;gap:6px;}
+.bulk-pick>input{width:22px;height:22px;flex:none;accent-color:#C9788F;}
+.bulk-pick>.rec-row{flex:1;min-width:0;}
+.bulk-pick.on>.rec-row{background:#FFF0F5;}
+.bulk-list{max-height:34vh;overflow:auto;border:1px solid #F0D5DE;border-radius:10px;padding:4px;margin-bottom:8px;}
+.bulk-li{display:flex;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid #F6E6EC;font-size:13px;}
+.bulk-li:last-child{border-bottom:none;}
+.bulk-li input{width:20px;height:20px;flex:none;accent-color:#C9788F;}
+.bulk-u{font-weight:700;color:#4A3F45;white-space:nowrap;}
+.bulk-it{flex:1;min-width:0;overflow-wrap:break-word;color:#5A4E54;}
+.bulk-sec{border-top:1px solid #F3E2E8;padding:8px 0;}
+.bulk-sec select{padding:6px 8px;border:1px solid #E8C3CF;border-radius:8px;font-size:14px;max-width:100%;}
 .ms-menu{margin:8px 0 6px;padding:8px 10px;border:1px solid #F0D9B5;border-radius:12px;background:#FFFBF2;}
 .ms-menu-l{display:block;font-weight:800;font-size:13px;color:#8A5A1E;margin-bottom:4px;}
 .ms-menu-l span{display:block;font-weight:400;font-size:11px;color:#A0825A;margin-top:1px;}
@@ -2291,6 +2307,28 @@ function Records({me,data,persist,reload}){
   const addNote=async()=>{ if(!note.trim())return; if(await pushRecords(note.trim())){ flash("記録しました（現在時刻）"); setNote(""); } };
   const addNoteAt=async()=>{ if(!note.trim()){ flash("記録内容を入力してください"); return; } if(await pushRecords(note.trim(),null,bizTs())){ flash("記録しました（指定時刻）"); setNote(""); } };
   const delRec=async(id)=>{ try{ await recDelete(id); await reload(); }catch(e){} };
+  /* ver.206: まとめて編集（同じ時刻の記録／選んだ記録） */
+  const [selMode,setSelMode]=useState(false); const [selIds,setSelIds]=useState([]); const [bulk,setBulk]=useState(null);
+  const togSel=(id)=>setSelIds(a=>a.indexOf(id)>=0?a.filter(x=>x!==id):a.concat([id]));
+  const minKey=(ts)=>{ const d=new Date(ts); return iso(d)+" "+hm(ts); };
+  const openBulk=(ids)=>{ const recs=(data.records||[]).filter(r=>r&&ids.indexOf(r.id)>=0).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))); if(!recs.length){ flash("記録を選んでください"); return; } const d=new Date(recs[0].ts); setBulk({ids:recs.map(r=>r.id),on:recs.map(r=>r.id),tOn:false,h:d.getHours(),mi:d.getMinutes(),txMode:"keep",tx:"",cat:"",uMode:"keep",uTo:"",uAdd:[],busy:false}); };
+  const setB=(k,v)=>setBulk(b=>b?Object.assign({},b,{[k]:v}):b);
+  const bulkRecs=()=>(data.records||[]).filter(r=>r&&bulk&&bulk.on.indexOf(r.id)>=0);
+  const bulkApply=async()=>{ const b=bulk; if(!b) return; const recs=bulkRecs(); if(!recs.length){ flash("記録を選んでください"); return; }
+    const txt=String(b.tx||"").trim(); if((b.txMode==="add"||b.txMode==="set")&&!txt){ flash("書き足す（置き換える）文を入れてください"); return; } if(b.uMode==="move"&&!b.uTo){ flash("付け替える利用者を選んでください"); return; } if(b.uMode==="add"&&!b.uAdd.length){ flash("追加する利用者を選んでください"); return; }
+    if(!b.tOn&&b.txMode==="keep"&&!b.cat&&b.uMode==="keep"){ flash("変える項目を選んでください"); return; }
+    setB("busy",true); let n=0, added=0;
+    try{ for(const r of recs){ const rec=Object.assign({},r); Object.keys(rec).forEach(k=>{ if(k.charAt(0)==="_") delete rec[k]; });
+        if(b.tOn){ const d=new Date(r.ts); rec.ts=new Date(d.getFullYear(),d.getMonth(),d.getDate(),b.h,b.mi,d.getSeconds()).toISOString(); }
+        if(b.cat&&/^📷 写真/.test(String(rec.item||""))){ rec.item=String(rec.item).replace(/^📷 写真(（[^）]*）)?/,"📷 写真（"+b.cat+"）"); rec.cat=b.cat; }
+        if(b.txMode==="add") rec.item=String(rec.item||"")+txt; else if(b.txMode==="set") rec.item=txt;
+        if(b.uMode==="move") rec.user=b.uTo;
+        if(me&&me.name&&me.name!==rec.by) rec.edBy=me.name;
+        await recUpdate(r.id,rec); n++;
+        if(b.uMode==="add"){ for(const u of b.uAdd){ if(u===rec.user) continue; const cp=Object.assign({},rec,{id:uid(),user:u,by:(me&&me.name)||rec.by}); delete cp.edBy; await recAdd(cp); added++; } } }
+      await reload(); setBulk(null); setSelIds([]); setSelMode(false); flash(n+"件を直しました"+(added?("（"+added+"件を追加）"):"")); }
+    catch(e){ setB("busy",false); flash("まとめて直す途中で失敗しました（"+n+"件は直っています）"); } };
+  const bulkDelete=async()=>{ const recs=bulkRecs(); if(!recs.length){ flash("記録を選んでください"); return; } if(!confirm("選んだ記録 "+recs.length+" 件を削除します。よろしいですか？（元に戻せません）")) return; setB("busy",true); let n=0; try{ for(const r of recs){ await recDelete(r.id); n++; } await reload(); setBulk(null); setSelIds([]); setSelMode(false); flash(n+"件を削除しました"); }catch(e){ setB("busy",false); flash("削除の途中で失敗しました（"+n+"件は削除済み）"); } };
   const delAllShown=async()=>{ if(!logFiltered.length){flash("削除する記録がありません");return;} if(!confirm("本当に削除して良いですか？\n表示中の記録 "+logFiltered.length+" 件をすべて削除します。（元に戻せません）"))return; if(!confirm("最終確認です。よろしいですか？"))return; try{ for(const r of logFiltered){ await recDelete(r.id); } await reload(); flash("削除しました"); }catch(e){ setErr("一括削除に失敗しました"); } };
   const openEditRec=(r)=>{ const d=new Date(r.ts); const base={id:r.id,user:r.user,abn:r.abn,thumb:r.thumb,photoId:r.photoId,by:r.by,edBy:r.edBy,y:d.getFullYear(),mo:d.getMonth()+1,da:d.getDate(),h:d.getHours(),mi:d.getMinutes(),item:r.item||""}; const isMeal=(r.meal!=null||r.mainLeft!=null||/^(夕食|朝食)[　 ]*主食/.test(r.item||"")); if(isMeal){ const it=r.item||""; const memo=it.includes("：")?it.split("：").slice(1).join("："):""; base.isMeal=true; base.meal=r.meal||(it.indexOf("朝食")===0?"朝":"晩"); base.mainLeft=(r.mainLeft==null?"":String(r.mainLeft)); base.sideLeft=(r.sideLeft==null?"":String(r.sideLeft)); base.memo=memo; } setEdRec(base); };
   const setER=(k,v)=>setEdRec(p=>Object.assign({},p,{[k]:v}));
@@ -2495,7 +2533,8 @@ function Records({me,data,persist,reload}){
       <div className="goal-above-log"><PlanGoals data={data} me={me} users={(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u))} date={effDate} onWrite={goalWrite}/></div>
       {me.isAdmin&&logFiltered.length>0&&<div className="row-end" style={{marginBottom:6}}><button className="mini-del" style={{padding:"6px 12px",borderRadius:"10px"}} onClick={delAllShown}>🗑 表示中の記録を一括削除</button></div>}
       {logFiltered.length===0&&amsgs.length===0&&<p className="empty">{sel.length>0&&!showAllUsers?"この日の「"+sel.join("・")+"」の記録はありません。":"まだ記録がありません。"}</p>}
-      <div className="rec-log">{logMerged.map(r=>{ if(r.__msg){ const m=r; const acks=m.acks||[]; const mine=acks.find(a=>a.name===me.name); return <div key={m.id} id={"am_"+m.id} className={"am-row"+((mine||m.by===me.name)?"":" am-new")}>
+      {logFiltered.length>1&&<div className="bulk-bar">{selMode?<><span>☑ {selIds.length}件を選択中</span><Btn kind="ghost2" onClick={()=>{setSelMode(false);setSelIds([]);}}>やめる</Btn><Btn onClick={()=>openBulk(selIds)}>まとめて編集</Btn></>:<button className="bulk-start" onClick={()=>{setSelMode(true);setSelIds([]);}}>☑ 選んでまとめて編集</button>}</div>}
+      <div className="rec-log">{(()=>{ const g={}; const seen={}; logMerged.forEach(r=>{ if(r.__msg) return; const k=minKey(r.ts); (g[k]=g[k]||[]).push(r.id); }); return logMerged.map(r=>{ const gk=r.__msg?null:minKey(r.ts); const grp=gk&&g[gk]&&g[gk].length>1&&!seen[gk]?(seen[gk]=true,g[gk]):null; const row=(()=>{ if(r.__msg){ const m=r; const acks=m.acks||[]; const mine=acks.find(a=>a.name===me.name); return <div key={m.id} id={"am_"+m.id} className={"am-row"+((mine||m.by===me.name)?"":" am-new")}>
           <div className="am-h"><span>📣 管理者より</span><span className="am-time">{hm(m.ts)}</span><span className="tiny">{m.by}{m.edAt?"（修正あり）":""}</span></div>
           <div className="am-t">{m.text}</div>
           <div className="am-f">{m.by===me.name?null:(mine?<span className="am-ok">✓ 確認しました（{hm(mine.at)}）</span>:<button className="am-btn" onClick={()=>ackMsg(m)}>✓ 確認しました</button>)}{m.by!==me.name&&askFor!==m.id&&<button className="am-askbtn" onClick={()=>{setAskFor(m.id);setAskText("");}}>❓ 確認したいことがある</button>}
@@ -2515,7 +2554,9 @@ function Records({me,data,persist,reload}){
         {r.thumb&&<img className="rec-thumb noSave" draggable={false} onContextMenu={e=>e.preventDefault()} src={r.thumb} alt="写真" onClick={()=>openFull(r.photoId)}/>}
         <span className={"rec-item"+(r.abn?" abn":"")}>{r.item}</span>
         <span className="rec-acts">{(r.by||r.edBy)&&<span className="rec-by" title={(r.by?("入力："+r.by):"")+(r.edBy?("　修正補足："+r.edBy):"")}>{r.by?shortBy(r.by):""}{r.edBy&&<span className="rec-ed">{r.by?<br/>:null}修正補足:{shortBy(r.edBy)}</span>}</span>}
-        {isMealRec(r)&&<button className="mini-key" title="LINEなどに送る" onClick={()=>openMealShare(r)}>📤</button>}<button className="mini-key" onClick={()=>openEditRec(r)}>✏️</button><button className="mini-del" onClick={()=>delRec(r.id)}>🗑</button></span></div>;})}</div>
+        {isMealRec(r)&&<button className="mini-key" title="LINEなどに送る" onClick={()=>openMealShare(r)}>📤</button>}<button className="mini-key" onClick={()=>openEditRec(r)}>✏️</button><button className="mini-del" onClick={()=>delRec(r.id)}>🗑</button></span></div>; })();
+        const rowSel=(!r.__msg&&selMode)?<label key={r.id} className={"bulk-pick"+(selIds.indexOf(r.id)>=0?" on":"")}><input type="checkbox" checked={selIds.indexOf(r.id)>=0} onChange={()=>togSel(r.id)}/>{row}</label>:row;
+        return grp&&!selMode?<React.Fragment key={"g_"+r.id}><button className="bulk-grp" onClick={()=>openBulk(grp)}>📝 {hm(r.ts)} の{grp.length}件をまとめて編集</button>{rowSel}</React.Fragment>:rowSel; }); })()}</div>
     </>}
     <input ref={fileRef} data-cam="1" type="file" accept="image/*" onChange={onFile} style={{display:"none"}}/>
     <input ref={albumRef} type="file" accept="image/*" multiple onChange={onFile} style={{display:"none"}}/>
@@ -2601,6 +2642,20 @@ function Records({me,data,persist,reload}){
       <div className="row-between"><Btn kind="ghost2" disabled={busy} onClick={()=>setPvCrop(true)}>✂️ 切り取り・回転</Btn><Btn kind="ghost2" onClick={()=>delPhoto(pv.id)}>削除</Btn></div>
     </Modal>}
     {pvCrop&&pv&&<CropModal src={pv.image} onCancel={()=>setPvCrop(false)} onDone={savePvEdit}/>}
+    {bulk&&<Modal title={"📝 まとめて編集（"+bulk.on.length+"件）"} tint="#C9788F" onClose={()=>!bulk.busy&&setBulk(null)}>
+      <div className="bulk-list">{(data.records||[]).filter(r=>r&&bulk.ids.indexOf(r.id)>=0).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).map(r=><label key={r.id} className="bulk-li"><input type="checkbox" checked={bulk.on.indexOf(r.id)>=0} onChange={()=>setB("on",bulk.on.indexOf(r.id)>=0?bulk.on.filter(x=>x!==r.id):bulk.on.concat([r.id]))}/><span className="rec-time">{hm(r.ts)}</span><span className="bulk-u">{r.user}</span>{r.thumb&&<img className="rec-thumb" src={r.thumb} alt=""/>}<span className="bulk-it">{r.item}</span></label>)}</div>
+      <div className="bulk-sec"><label className="chk"><input type="checkbox" checked={bulk.tOn} onChange={e=>setB("tOn",e.target.checked)}/><b>⏰ 時刻をそろえて変える</b></label>
+        {bulk.tOn&&<div className="chk-grid" style={{gridTemplateColumns:"repeat(2,1fr)"}}><label className="field"><span>時</span><select value={bulk.h} onChange={e=>setB("h",+e.target.value)}>{EHH.map(h=><option key={h} value={h}>{h}時</option>)}</select></label><label className="field"><span>分</span><select value={bulk.mi} onChange={e=>setB("mi",+e.target.value)}>{Array.from({length:60},(_,i)=>i).map(m=><option key={m} value={m}>{String(m).padStart(2,"0")}分</option>)}</select></label></div>}
+        {bulk.tOn&&<p className="tiny">日付はそれぞれの記録のまま、時刻だけを変えます。</p>}</div>
+      {bulkRecs().some(r=>/^📷 写真/.test(String(r.item||"")))&&<div className="bulk-sec"><b>📷 写真の用途</b><select value={bulk.cat} onChange={e=>setB("cat",e.target.value)} style={{marginLeft:8}}><option value="">変えない</option>{PHOTO_CATS.map(c=><option key={c} value={c}>{c}</option>)}</select></div>}
+      <div className="bulk-sec"><b>✏️ 内容</b><div className="chk-row">{[["keep","変えない"],["add","後ろに書き足す"],["set","置き換える"]].map(([v,l])=><label key={v} className="chk"><input type="radio" name="bulktx" checked={bulk.txMode===v} onChange={()=>setB("txMode",v)}/>{l}</label>)}</div>
+        {bulk.txMode!=="keep"&&<textarea rows={2} value={bulk.tx} onChange={e=>setB("tx",e.target.value)} placeholder={bulk.txMode==="add"?"例：（オセロ大会）":"例：みんなでクリスマスの飾り付けをした"} style={{width:"100%",boxSizing:"border-box"}}/>}</div>
+      <div className="bulk-sec"><b>👤 利用者</b><div className="chk-row">{[["keep","変えない"],["move","付け替える"],["add","ほかの利用者にも追加"]].map(([v,l])=><label key={v} className="chk"><input type="radio" name="bulku" checked={bulk.uMode===v} onChange={()=>setB("uMode",v)}/>{l}</label>)}</div>
+        {bulk.uMode==="move"&&<select value={bulk.uTo} onChange={e=>setB("uTo",e.target.value)}><option value="">利用者を選ぶ</option>{dayUsers.map(u=><option key={u} value={u}>{u}</option>)}</select>}
+        {bulk.uMode==="add"&&<div className="chk-row">{dayUsers.map(u=><label key={u} className="chk"><input type="checkbox" checked={bulk.uAdd.indexOf(u)>=0} onChange={()=>setB("uAdd",bulk.uAdd.indexOf(u)>=0?bulk.uAdd.filter(x=>x!==u):bulk.uAdd.concat([u]))}/>{u}</label>)}</div>}</div>
+      <div className="row-between" style={{marginTop:10}}><button className="mini-del" style={{padding:"8px 12px",borderRadius:10}} disabled={bulk.busy} onClick={bulkDelete}>🗑 選んだ{bulk.on.length}件を削除</button><Btn disabled={bulk.busy} onClick={bulkApply}>{bulk.busy?"保存中…":("選んだ"+bulk.on.length+"件を直す")}</Btn></div>
+      <p className="tiny" style={{marginTop:6}}>直した記録には「修正補足：{me&&me.name?String(me.name).split(/[\s　]/)[0]:""}」が付きます。</p>
+    </Modal>}
     {perf&&(()=>{ const bd=recBizDay(new Date().toISOString())||effDate; const g=shiftStaffGroups(data,bd); const onShift=[...g.eve,...g.night,...g.other]; const all=(data.accounts||[]).map(a=>a&&a.name).filter(Boolean); const names=[]; [...onShift,...(me&&me.name?[me.name]:[]),...all].forEach(n=>{ if(n&&names.indexOf(n)<0) names.push(n); }); const tog=(n)=>setPerf(p=>Object.assign({},p,{sel:p.sel.indexOf(n)>=0?p.sel.filter(x=>x!==n):p.sel.concat(n)})); const done=(v)=>{ const r=perfRes.current; if(r) r(v); };
       return <Modal title={perf.rule.title} onClose={()=>done(null)}>
         <p className="tiny" style={{margin:"0 0 6px"}}>記録：<b>{String(perf.item).split("\n")[0].slice(0,60)}</b>（{sel.join("・")}）</p>
@@ -2901,7 +2956,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.205〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.206〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
