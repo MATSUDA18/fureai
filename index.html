@@ -2580,7 +2580,7 @@ function Records({me,data,persist,reload}){
       </div>
       <div className="chk-grid" style={{gridTemplateColumns:"repeat(2,1fr)"}}>
         <label className="field"><span>時</span><select value={edRec.h} onChange={e=>setER("h",+e.target.value)}>{EHH.map(h=><option key={h} value={h}>{h}時</option>)}</select></label>
-        <label className="field"><span>分</span><select value={edRec.mi} onChange={e=>setER("mi",+e.target.value)}>{EMI.map(m=><option key={m} value={m}>{String(m).padStart(2,"0")}分</option>)}</select></label>
+        <label className="field"><span>分</span><select value={edRec.mi} onChange={e=>setER("mi",+e.target.value)}>{Array.from({length:60},(_,i)=>i).map(m=><option key={m} value={m}>{String(m).padStart(2,"0")}分</option>)}</select></label>
       </div>
       {edRec.isMeal?<>
         <div className="chk-row"><label className="chk"><input type="radio" name="edmeal" checked={edRec.meal!=="朝"} onChange={()=>setER("meal","晩")}/>夕食</label><label className="chk"><input type="radio" name="edmeal" checked={edRec.meal==="朝"} onChange={()=>setER("meal","朝")}/>朝食</label></div>
@@ -2897,7 +2897,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.203〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.204〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
