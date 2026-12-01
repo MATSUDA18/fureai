@@ -699,6 +699,10 @@
   .goal-lab.me{background:#FFE9EF;color:#B25E77;}
   .goal-lab.st{background:#E6F2E9;color:#3F7A52;}
 .goal-lab.gi{background:#E8EEFA;color:#3E5A86;}
+.ms-menu{margin:8px 0 6px;padding:8px 10px;border:1px solid #F0D9B5;border-radius:12px;background:#FFFBF2;}
+.ms-menu-l{display:block;font-weight:800;font-size:13px;color:#8A5A1E;margin-bottom:4px;}
+.ms-menu-l span{display:block;font-weight:400;font-size:11px;color:#A0825A;margin-top:1px;}
+.ms-menu textarea{width:100%;box-sizing:border-box;border:1px solid #E8D2A8;border-radius:8px;padding:7px 8px;font-size:15px;background:#fff;resize:vertical;}
 .ms-tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;}
 .mask-modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
 .crop-tool.on{background:#C9788F;color:#fff;border-color:#C9788F;}
@@ -2173,9 +2177,11 @@ function Records({me,data,persist,reload}){
   const [mShare,setMShare]=useState(null); const [msEdit,setMsEdit]=useState(""); const msPickRef=useRef(null);
   const isMealRec=(r)=>/^(メニュー（(晩|朝)）|食事|📷 写真（食事）|(夕食|朝食)[　 ]*(主食|副食|完食|開始|終了|[：:（(]))/.test(String(r&&r.item||""));
   const openMealShare=async(r)=>{ const it=String(r.item||""); let x=mealSlotOfTs(r.ts); if(!x) return; if(/^メニュー（晩）|^夕食[　 ]*(主食|副食|完食|開始|終了|[：:（(])/.test(it)) x={ds:recBizDay(r.ts)||x.ds,slot:"d"}; else if(/^メニュー（朝）|^朝食[　 ]*(主食|副食|完食|開始|終了|[：:（(])/.test(it)) x={ds:recBizDay(r.ts)||x.ds,slot:"b"};
-    const v=mealView(x.ds)[x.slot==="b"?"breakfast":"dinner"]; const menu=(v&&v.menu)||mealMenuOf(data,x.ds,x.slot); const st={ds:x.ds,slot:x.slot,text:mealShareText(x.slot,menu,mealStaffOf(data,x.ds,x.slot)),src:"",loading:true}; setMShare(st);
+    const v=mealView(x.ds)[x.slot==="b"?"breakfast":"dinner"]; const menu=(v&&v.menu)||mealMenuOf(data,x.ds,x.slot); const stf=mealStaffOf(data,x.ds,x.slot); const st={ds:x.ds,slot:x.slot,menu:menu||"",menu0:menu||"",staff:stf,text:mealShareText(x.slot,menu,stf),src:"",loading:true}; setMShare(st);
     let src=""; try{ if(r.photoId){ const p=await sbPhotoFull(r.photoId); src=(p&&p.image)||""; } if(!src&&v&&v.imgs&&v.imgs.length) src=v.imgs[0]; if(!src&&v&&v.rec&&v.rec.length){ const p=await sbPhotoFull(v.rec[0].id); src=(p&&p.image)||""; } }catch(e){}
-    setMShare(Object.assign({},st,{src,loading:false})); };
+    setMShare(m=>Object.assign({},m||st,{src,loading:false})); };
+  /* ver.201: 送る画面でメニューを直す → 食事記録カレンダー・一覧・日誌まとめ・LINE文面へ（メニューの元は1か所） */
+  const msMenuSave=(m)=>{ m=m||mShare; if(!m) return; const t=String(m.menu||"").trim(); if(t===String(m.menu0||"").trim()) return; persist(Object.assign({},data,mealMenuPatch(data,m.ds,m.slot,t))); setMShare(x=>x?Object.assign({},x,{menu0:t}):x); flash("メニューを保存しました（食事記録カレンダー・一覧・日誌まとめにも反映）"); };
   const mealView0=(ds)=>{ const v=mealNorm(mealLog[ds]); if(v.dinner.menu&&v.breakfast.menu) return v; const plan=(data.dayPlans||{})[ds]||{}; let dm=plan.menuD||"", bm=plan.menuB||""; if((!v.dinner.menu&&!dm)||(!v.breakfast.menu&&!bm)){ const au=mealAuto(ds); dm=dm||au.dMenu||""; bm=bm||au.bMenu||""; } return {dinner:Object.assign({},v.dinner,{menu:v.dinner.menu||dm}),breakfast:Object.assign({},v.breakfast,{menu:v.breakfast.menu||bm})}; };
   const menuSync=(ds,d,b)=>{ const plans=Object.assign({},data.dayPlans||{}); const cur=Object.assign({},plans[ds]||{}); if(d) cur.menuD=d; if(b) cur.menuB=b; plans[ds]=cur; const patch={dayPlans:plans}; const ml=(data.mealLog||{})[ds]; if(ml){ const v=mealNorm(ml); const strip=(x)=>({menu:x.menu,cook1:x.cook1,cook2:x.cook2,imgs:x.imgs}); const nd=strip(v.dinner), nb=strip(v.breakfast); if(d) nd.menu=d; if(b) nb.menu=b; patch.mealLog=Object.assign({},data.mealLog||{},{[ds]:{dinner:nd,breakfast:nb}}); } persist(Object.assign({},data,patch)); };
   const mealCells=(()=>{ const p=mealMonth.split("-"); const y=+p[0],m=+p[1]; const startW=new Date(y,m-1,1).getDay(); const dim=new Date(y,m,0).getDate(); const a=[]; for(let i=0;i<startW;i++)a.push(null); for(let d=1;d<=dim;d++)a.push(y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0")); while(a.length%7)a.push(null); return a; })();
@@ -2605,7 +2611,7 @@ function Records({me,data,persist,reload}){
       <div className="row-end" style={{marginTop:6}}><Btn kind="ghost2" onClick={goalNext}>あとで</Btn><Btn onClick={goalSave}>{gaBusy?"記録中…":"記録する"}</Btn></div>
     </div>; })()}
     {mealAsk&&<div className="meal-ask"><span>🍽 食事開始を記録しました</span><Btn onClick={()=>{setMealAsk(null);startPhoto("食事メニュー");}}>📷 食事の写真を撮る</Btn><button className="meal-ask-x" onClick={()=>setMealAsk(null)} aria-label="閉じる">✕</button></div>}
-    {mShare&&<Modal title={"📤 LINEなどに送る（"+(mShare.slot==="b"?"朝食":"夕食")+"）"} tint="#C9788F" onClose={()=>setMShare(null)}>
+    {mShare&&<Modal title={"📤 LINEなどに送る（"+(mShare.slot==="b"?"朝食":"夕食")+"）"} tint="#C9788F" onClose={()=>{ msMenuSave(); setMShare(null); }}>
       {mShare.loading?<p className="tiny">写真を読み込んでいます…</p>:(mShare.src?<img className="canSave" src={mShare.src} style={{width:"100%",borderRadius:12}} alt="食事の写真"/>:<p className="tiny" style={{color:"#B07A2E"}}>この{mShare.slot==="b"?"朝食":"夕食"}の写真はありません。メニューの文だけを送れます（写真は食事記録カレンダーか、記録の「📷 食事」で登録できます）。</p>)}
       {!mShare.loading&&<div className="ms-tools">
         {mShare.src&&<button className="crop-tool" onClick={()=>setMsEdit("crop")}>✂️ 切り取り・回転</button>}
@@ -2615,6 +2621,11 @@ function Records({me,data,persist,reload}){
       </div>}
       <input ref={msPickRef} type="file" accept="image/*" style={{display:"none"}} onChange={async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return; try{ const url=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); }); const small=await resizeDataUrl(url,1600,0.85); setMShare(m=>m?Object.assign({},m,{src:small,orig:m.orig||m.src||small}):m); }catch(err){ flash("写真を読み込めませんでした"); } }}/>
       {!mShare.loading&&mShare.src&&<p className="tiny" style={{margin:"2px 0 6px"}}>ここでの切り取り・隠す・選び直しは<b>送る写真だけ</b>に使います（アプリに保存された写真は変わりません）。</p>}
+      {!mShare.loading&&<div className="ms-menu">
+        <label className="ms-menu-l">🍽 {mShare.slot==="b"?"朝食":"夕食"}のメニュー（{mShare.ds.slice(5).replace("-","/")}）<span>ここで直すと食事記録カレンダー・一覧・日誌まとめにも反映されます</span></label>
+        <textarea rows={3} value={mShare.menu||""} placeholder="例：ご飯・豚汁・鮭の塩焼き・ほうれん草のおひたし" onChange={e=>{ const v=e.target.value; setMShare(m=>m?Object.assign({},m,{menu:v,text:mealShareText(m.slot,v,m.staff)}):m); }} onBlur={()=>msMenuSave()}/>
+        {String(mShare.menu||"").trim()!==String(mShare.menu0||"").trim()&&<div className="row-end" style={{marginTop:4}}><Btn onClick={()=>msMenuSave()}>💾 メニューを保存</Btn></div>}
+      </div>}
       {!mShare.loading&&<PhotoShare src={mShare.src} name={mShare.slot==="b"?"朝食":"夕食"} text={mShare.text}/>}
     </Modal>}
     {mShare&&msEdit==="crop"&&mShare.src&&<CropModal src={mShare.src} onCancel={()=>setMsEdit("")} onDone={u=>{ setMShare(m=>m?Object.assign({},m,{src:u,orig:m.orig||m.src}):m); setMsEdit(""); }}/>}
@@ -2881,7 +2892,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.200〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.201〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
