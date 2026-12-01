@@ -702,6 +702,8 @@
 .ph-src{display:flex;gap:6px;margin-bottom:8px;}
 .ph-src button{flex:1;padding:10px 4px;border:1.5px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
 .ph-src button.on{background:#C9788F;border-color:#C9788F;color:#fff;}
+.res-pe{margin-top:12px;}
+.res-pe .pe-box{margin-top:6px;}
 .bulk-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 6px;flex-wrap:wrap;}
 .bulk-bar>span{font-weight:800;color:#B0607A;font-size:13px;margin-right:auto;}
 .bulk-start{border:1px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:10px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;}
@@ -1646,30 +1648,7 @@ function Nisshi({me,data,persist}){
         {keys.map(k=>{ const m=mm[k]||{}; const label=m.name||(allResidents.find(u=>normName(u)===k))||k; return <div key={k} className="tp-row">
           <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><b style={{fontSize:13.5,color:"#5A4A50"}}>{label}</b><span className="tiny">{m.date?("更新 "+m.date+(m.by?("・"+m.by):"")):"年度取り込み"}</span>{(()=>{ const pe=((data.planItems||{})[yr]||{})[k]; return (!pe||planItemsEmpty(pe.items))?<span className="pe-badge no">項目なし</span>:pe.checked?<span className="pe-badge ok">🎯 項目あり</span>:<span className="pe-badge ck">🤖 未確認</span>; })()}<span style={{marginLeft:"auto",display:"flex",gap:6}}><button className="link-btn" onClick={()=>planEdit&&planEdit.nm===k?setPlanEdit(null):openPlanEdit(yr,k,label)}>{planEdit&&planEdit.nm===k?"閉じる":"🎯 項目"}</button><button className="link-btn" onClick={()=>setPlanOpen(planOpen===k?"":k)}>{planOpen===k?"閉じる":"内容"}</button><button className="link-btn" onClick={()=>{ const u=allResidents.find(x=>normName(x)===k); if(u){ setPlanOneSel(u); } else { setPlanOneSel("__other"); setPlanOneName(label); } setPlanOneText(String(ym[k]||"")); setPlanMsg("「"+label+"」の内容を②に読み込みました。直して「この内容で登録・変更」を押してください。"); }}>変更</button><button className="mini-del" style={{marginLeft:0}} onClick={()=>delPlan(k,label)}>🗑</button></span></div>
           {planOpen===k&&<div className="plan-txt">{String(ym[k]||"")}</div>}
-          {planEdit&&planEdit.nm===k&&planEdit.yr===yr&&<div className="pe-box">
-            <div className="tiny" style={{fontWeight:700,color:"#3E5A86",marginBottom:4}}>🎯 {label}さんの訓練目標の項目{planEdit.src==="ai"&&<span className="pe-badge ck" style={{marginLeft:6}}>🤖 AIが振り分け（要確認）</span>}</div>
-            <label className="pe-lab">計画作成日</label><input value={planEdit.created||""} onChange={e=>setPlanEdit(p=>Object.assign({},p,{created:e.target.value}))} placeholder="例：令和8年6月15日"/>
-            {PLAN_KEYS.map(pk=>{ const it=planEdit.items[pk.k]||{}; return <div key={pk.k} className="pe-sec" style={{marginTop:8}}>
-              <b>{pk.label}{pk.sub&&<small style={{fontWeight:500}}>（{pk.sub}）</small>}</b>
-              <label className="pe-lab pe-lab-item">個別訓練項目（目標）</label><textarea className="pe-item" rows={2} value={it.item||""} onChange={e=>setPE(pk.k,"item",e.target.value)} placeholder="例：ホームでの時間に慣れる"/>
-              <label className="pe-lab">訓練に向けて取り組むこと（本人）</label><textarea rows={3} value={it.self||""} onChange={e=>setPE(pk.k,"self",e.target.value)}/>
-              <label className="pe-lab">具体的な訓練支援内容（支援者）</label><textarea rows={3} value={it.staff||""} onChange={e=>setPE(pk.k,"staff",e.target.value)}/>
-              <label className="pe-lab">期間</label><input value={it.period||""} onChange={e=>setPE(pk.k,"period",e.target.value)} placeholder="例：令和9年3月31日"/>
-              {(it.item||it.self||it.staff)&&(()=>{ const names=recItemNamesOf(data); const cur=it.recs||[]; const sug=goalRecSuggest(names,(it.item||"")+"\n"+(it.self||"")+"\n"+(it.staff||"")); const showAll=!!(planEdit.showAll&&planEdit.showAll[pk.k]); const shown=showAll?names:names.filter(n=>cur.indexOf(n)>=0||sug.indexOf(n)>=0); const tog=(n)=>setPE(pk.k,"recs",cur.indexOf(n)>=0?cur.filter(x=>x!==n):cur.concat(n)); const sugLeft=sug.filter(n=>cur.indexOf(n)<0); return <div className="pe-recs">
-                <label className="pe-lab">🔗 関係する記録ボタン（押したときに「様子もひと言」と案内します）</label>
-                <div className="pe-chips">{shown.map(n=><button key={n} type="button" className={"pe-chip"+(cur.indexOf(n)>=0?" on":"")+(sug.indexOf(n)>=0&&cur.indexOf(n)<0?" sug":"")} onClick={()=>tog(n)}>{cur.indexOf(n)>=0?"✓ ":(sug.indexOf(n)>=0?"★ ":"")}{n}</button>)}{!shown.length&&<span className="tiny">候補が見つかりませんでした。</span>}</div>
-                {cur.length>0&&(()=>{ const ch=(it.chips&&it.chips.length)?it.chips:GOAL_CHIPS; return <div className="pe-cset">
-                  <label className="pe-lab">💬 ボタンを押したときの選択肢（目標に合わせて変えられます）</label>
-                  <div className="pe-chips" style={{marginBottom:4}}>{GOAL_CHIP_PRESETS.map(pr=>{ const on=pr.chips.join("、")===ch.join("、"); return <button key={pr.label} type="button" className={"pe-chip"+(on?" on":"")} onClick={()=>setPE(pk.k,"chips",pr.chips===GOAL_CHIPS?[]:pr.chips.slice())}>{on?"✓ ":""}{pr.label}</button>; })}</div>
-                  <input value={ch.join("、")} onChange={e=>setPE(pk.k,"chips",e.target.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean))} placeholder="「、」で区切って入力（4つくらいまで）"/>
-                </div>; })()}
-                <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:4}}>{sugLeft.length>0&&<button type="button" className="link-btn" onClick={()=>setPE(pk.k,"recs",cur.concat(sugLeft))}>★候補をすべて選ぶ</button>}<button type="button" className="link-btn" onClick={()=>setPlanEdit(p=>Object.assign({},p,{showAll:Object.assign({},p.showAll||{},{[pk.k]:!showAll})}))}>{showAll?"候補と選択中だけ表示":"ほかのボタンも表示"}</button></div>
-              </div>; })()}
-            </div>; })}
-            <p className="tiny" style={{margin:"0 0 6px"}}>★はアプリが計画の文面から見つけた候補です（まだ選ばれていません）。タップで選ぶと ✓ になります。</p>
-            <div className="row-end" style={{flexWrap:"wrap",gap:6}}><Btn kind="ghost2" onClick={aiRedoEdit}>{planAiBusy===k?"AIで振り分け中…":"🤖 AIで振り分け直す"}</Btn><Btn kind="ghost2" onClick={()=>setPlanEdit(null)}>やめる</Btn><Btn onClick={savePlanEdit}>保存</Btn></div>
-            <p className="tiny" style={{margin:"4px 0 0"}}>元の計画の文章は「内容」で見られます。保存すると記録ページの「🎯 訓練目標」に反映されます。</p>
-          </div>}
+          {planEdit&&planEdit.nm===k&&planEdit.yr===yr&&<PlanItemsEditor data={data} persist={persist} me={me} yr={yr} nm={k} label={label} onClose={()=>setPlanEdit(null)} onMsg={setPlanMsg} onSaved={()=>setPlanEdit(null)}/>}
         </div>; })}
         {missing.length>0&&<p className="tiny" style={{marginTop:6,color:"#B07A2E"}}>この年度に計画が未登録の方：{missing.join("・")}</p>}
       </div>; })()}
@@ -1755,6 +1734,47 @@ function Nisshi({me,data,persist}){
   </Section>;
 }
 /* ver.200: 写真の一部を隠す（モザイク／塗りつぶし）。指でなぞった四角の範囲を加工する */
+/* ver.207: 個別訓練計画の項目エディタ（日誌まとめ・利用者情報の両方で使う。保存先は同じ planItems） */
+function PlanItemsEditor({data,persist,me,yr,nm,label,onClose,onMsg,onSaved}){
+  const apiKey=localStorage.getItem("mizuho_api_key")||"";
+  const dRef=useRef(data); dRef.current=data;
+  const k=nm;
+  const init=()=>{ const cur=((data.planItems||{})[yr]||{})[nm]; const text=String(((data.trainingPlans||{})[yr]||{})[nm]||""); return {yr,nm,label,created:(cur&&cur.created)||planCreatedOf(text),items:planItemsClean(cur&&cur.items),src:(cur&&cur.src)||"manual",at:cur&&cur.at}; };
+  const [planEdit,setPlanEdit]=useState(init);
+  const [planAiBusy,setPlanAiBusy]=useState(""); const [msg,setMsg0]=useState("");
+  const setPlanMsg=(t)=>{ setMsg0(t); if(onMsg) onMsg(t); };
+  /* ほかの画面で保存されたら、編集していない間は最新に合わせる */
+  const dirty=useRef(false);
+  useEffect(()=>{ const cur=((data.planItems||{})[yr]||{})[nm]; if(!dirty.current&&cur&&cur.at!==planEdit.at) setPlanEdit(init()); },[data]);
+  const setPE=(kk,f,v)=>{ dirty.current=true; setPlanEdit(p=>{ const items=Object.assign({},p.items); items[kk]=Object.assign({},items[kk],{[f]:v}); return Object.assign({},p,{items}); }); };
+  const savePlanItems=(y,n,entry)=>{ const d=dRef.current; const piY=Object.assign({},(d.planItems||{})[y]||{}); if(entry) piY[n]=entry; else delete piY[n]; if(persist) persist(Object.assign({},d,{planItems:Object.assign({},d.planItems||{},{[y]:piY})})); };
+  const savePlanEdit=()=>{ const e=planEdit; if(!e) return; if(planItemsEmpty(e.items)&&!confirm("個別訓練項目・本人・支援者の欄がすべて空です。項目の整理を取り消しますか？")) return; const at=new Date().toISOString(); savePlanItems(e.yr,e.nm,planItemsEmpty(e.items)?null:{name:e.label,created:String(e.created||"").trim(),items:planItemsClean(e.items),src:e.src==="ai"?"ai":(e.src||"manual"),checked:true,at,by:(me&&me.name)||""}); dirty.current=false; setPlanEdit(p=>Object.assign({},p,{at})); setPlanMsg("「"+e.label+"」さんの訓練目標の項目を保存しました。記録ページ・日誌まとめ・利用者情報に反映されます。"); if(onSaved) onSaved(); };
+  const aiRedoEdit=async()=>{ const e=planEdit; if(!e) return; if(!apiKey){ setPlanMsg("AIで整理するにはAPIキーの設定が必要です（AI相談タブの「AIの設定」）。"); return; } const text=String(((dRef.current.trainingPlans||{})[e.yr]||{})[e.nm]||""); if(!text.trim()){ setPlanMsg("この方の計画の文章が登録されていないため、AIで振り分けできません（日誌まとめの「個別訓練計画の取り込み」で登録できます）。"); return; } setPlanAiBusy(e.nm); try{ const items=await aiSplitPlan(apiKey,text); dirty.current=true; setPlanEdit(p=>{ PLAN_KEYS.forEach(kk=>{ if(p.items[kk.k]&&p.items[kk.k].recs) items[kk.k].recs=p.items[kk.k].recs; if(p.items[kk.k]&&p.items[kk.k].chips) items[kk.k].chips=p.items[kk.k].chips; }); return Object.assign({},p,{items,src:"ai"}); }); setPlanMsg("AIで振り分けました。内容を確認して「保存」を押してください。"); }catch(err){ setPlanMsg("AIでの整理に失敗しました："+String(err&&err.message||err)); } setPlanAiBusy(""); };
+  return <><div className="pe-box">
+            <div className="tiny" style={{fontWeight:700,color:"#3E5A86",marginBottom:4}}>🎯 {label}さんの訓練目標の項目{planEdit.src==="ai"&&<span className="pe-badge ck" style={{marginLeft:6}}>🤖 AIが振り分け（要確認）</span>}</div>
+            <label className="pe-lab">計画作成日</label><input value={planEdit.created||""} onChange={e=>setPlanEdit(p=>Object.assign({},p,{created:e.target.value}))} placeholder="例：令和8年6月15日"/>
+            {PLAN_KEYS.map(pk=>{ const it=planEdit.items[pk.k]||{}; return <div key={pk.k} className="pe-sec" style={{marginTop:8}}>
+              <b>{pk.label}{pk.sub&&<small style={{fontWeight:500}}>（{pk.sub}）</small>}</b>
+              <label className="pe-lab pe-lab-item">個別訓練項目（目標）</label><textarea className="pe-item" rows={2} value={it.item||""} onChange={e=>setPE(pk.k,"item",e.target.value)} placeholder="例：ホームでの時間に慣れる"/>
+              <label className="pe-lab">訓練に向けて取り組むこと（本人）</label><textarea rows={3} value={it.self||""} onChange={e=>setPE(pk.k,"self",e.target.value)}/>
+              <label className="pe-lab">具体的な訓練支援内容（支援者）</label><textarea rows={3} value={it.staff||""} onChange={e=>setPE(pk.k,"staff",e.target.value)}/>
+              <label className="pe-lab">期間</label><input value={it.period||""} onChange={e=>setPE(pk.k,"period",e.target.value)} placeholder="例：令和9年3月31日"/>
+              {(it.item||it.self||it.staff)&&(()=>{ const names=recItemNamesOf(data); const cur=it.recs||[]; const sug=goalRecSuggest(names,(it.item||"")+"\n"+(it.self||"")+"\n"+(it.staff||"")); const showAll=!!(planEdit.showAll&&planEdit.showAll[pk.k]); const shown=showAll?names:names.filter(n=>cur.indexOf(n)>=0||sug.indexOf(n)>=0); const tog=(n)=>setPE(pk.k,"recs",cur.indexOf(n)>=0?cur.filter(x=>x!==n):cur.concat(n)); const sugLeft=sug.filter(n=>cur.indexOf(n)<0); return <div className="pe-recs">
+                <label className="pe-lab">🔗 関係する記録ボタン（押したときに「様子もひと言」と案内します）</label>
+                <div className="pe-chips">{shown.map(n=><button key={n} type="button" className={"pe-chip"+(cur.indexOf(n)>=0?" on":"")+(sug.indexOf(n)>=0&&cur.indexOf(n)<0?" sug":"")} onClick={()=>tog(n)}>{cur.indexOf(n)>=0?"✓ ":(sug.indexOf(n)>=0?"★ ":"")}{n}</button>)}{!shown.length&&<span className="tiny">候補が見つかりませんでした。</span>}</div>
+                {cur.length>0&&(()=>{ const ch=(it.chips&&it.chips.length)?it.chips:GOAL_CHIPS; return <div className="pe-cset">
+                  <label className="pe-lab">💬 ボタンを押したときの選択肢（目標に合わせて変えられます）</label>
+                  <div className="pe-chips" style={{marginBottom:4}}>{GOAL_CHIP_PRESETS.map(pr=>{ const on=pr.chips.join("、")===ch.join("、"); return <button key={pr.label} type="button" className={"pe-chip"+(on?" on":"")} onClick={()=>setPE(pk.k,"chips",pr.chips===GOAL_CHIPS?[]:pr.chips.slice())}>{on?"✓ ":""}{pr.label}</button>; })}</div>
+                  <input value={ch.join("、")} onChange={e=>setPE(pk.k,"chips",e.target.value.split(/[、,，]/).map(x=>x.trim()).filter(Boolean))} placeholder="「、」で区切って入力（4つくらいまで）"/>
+                </div>; })()}
+                <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:4}}>{sugLeft.length>0&&<button type="button" className="link-btn" onClick={()=>setPE(pk.k,"recs",cur.concat(sugLeft))}>★候補をすべて選ぶ</button>}<button type="button" className="link-btn" onClick={()=>setPlanEdit(p=>Object.assign({},p,{showAll:Object.assign({},p.showAll||{},{[pk.k]:!showAll})}))}>{showAll?"候補と選択中だけ表示":"ほかのボタンも表示"}</button></div>
+              </div>; })()}
+            </div>; })}
+            <p className="tiny" style={{margin:"0 0 6px"}}>★はアプリが計画の文面から見つけた候補です（まだ選ばれていません）。タップで選ぶと ✓ になります。</p>
+            <div className="row-end" style={{flexWrap:"wrap",gap:6}}><Btn kind="ghost2" onClick={aiRedoEdit}>{planAiBusy===k?"AIで振り分け中…":"🤖 AIで振り分け直す"}</Btn>{onClose&&<Btn kind="ghost2" onClick={onClose}>やめる</Btn>}<Btn onClick={savePlanEdit}>保存</Btn></div>
+            <p className="tiny" style={{margin:"4px 0 0"}}>元の計画の文章は「内容」で見られます。保存すると記録ページの「🎯 訓練目標」に反映されます。</p>
+          </div>{msg&&!onMsg&&<p className="tiny" style={{color:"#3E5A86",marginTop:4}}>{msg}</p>}</>;
+}
 function MaskModal({src,onCancel,onDone}){
   const cRef=useRef(null); const baseRef=useRef(null); const hist=useRef([]); const drag=useRef(null);
   const [mode,setMode]=useState("mosaic"); const [n,setN]=useState(0); const [ok,setOk]=useState(false);
@@ -2956,7 +2976,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.206〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.207〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -3270,7 +3290,7 @@ function Inside({me,data,tab,setTab,onLogout,persist,reload}){
       {tab==="consult"&&<Consult data={data} me={me}/>}
       {tab==="history"&&<HistoryView/>}
       {tab==="events"&&<Events me={me} data={data} persist={persist}/>}
-      {tab==="users"&&<UsersView me={me}/>}
+      {tab==="users"&&<UsersView me={me} data={data} persist={persist}/>}
       {tab==="family"&&<FamilyContacts me={me} data={data} persist={persist}/>}
       {tab==="admin"&&me.isAdmin&&<AdminPanel data={data} persist={persist}/>}
     </main>
@@ -3502,7 +3522,7 @@ function HistoryView(){
   return <Section title="あゆみ" note="ふれあいホームみずほの歩みです。">
     <div className="timeline">{rows.map(([y,t])=>(<div key={y} className="tl-item"><span className="tl-dot"/><b>{y}</b><p>{t}</p></div>))}</div></Section>;
 }
-function UsersView({me}){
+function UsersView({me,data,persist}){
   const [authed,setAuthed]=useState(()=>!!authLoad());
   const [email,setEmail]=useState(""); const [pw,setPw]=useState(""); const [aerr,setAerr]=useState(""); const [al,setAl]=useState(false);
   if(!SB_ON) return <Section title="利用者情報"><p className="empty">共有データベースが未設定です。</p></Section>;
@@ -3514,10 +3534,10 @@ function UsersView({me}){
     {aerr&&<p className="err">{aerr}</p>}
     <div className="row-end"><Btn onClick={doAuth} kind={al?"ghost2":"primary"}>{al?"確認中…":"ログイン"}</Btn></div>
   </Section>;
-  return <Residents me={me} onLogout={()=>{authClear();setAuthed(false);}}/>;
+  return <Residents me={me} data={data} persist={persist} onLogout={()=>{authClear();setAuthed(false);}}/>;
 }
 const RES_FIELDS=[["name","氏名","i"],["age","年齢","i"],["sex","性別","i"],["techo","手帳","i"],["kubun","区分","i"],["disability","障害名","i"],["illness","持病","t"],["family","家族構成","t"],["strong","得意","t"],["weak","苦手","t"],["familyHope","家族の希望","t"],["vision","本人の将来ビジョン","t"]];
-function Residents({me,onLogout}){
+function Residents({me,onLogout,data,persist}){
   const [list,setList]=useState(null); const [q,setQ]=useState(""); const [sel,setSel]=useState(null); const [edit,setEdit]=useState(null); const [toast,setToast]=useState("");
   const flash=(m)=>{ setToast(m); setTimeout(()=>setToast(""),1800); };
   const load=async()=>{ try{ setList(await resList()); }catch(e){ flash("読み込みに失敗しました"); setList([]); } };
@@ -3525,7 +3545,7 @@ function Residents({me,onLogout}){
   const save=async(id,data)=>{ try{ await resSave(id,data); await load(); setEdit(null); setSel({id,data}); flash("保存しました"); }catch(e){ flash("保存に失敗しました"); } };
   const del=async(id)=>{ if(!confirm("この利用者を削除しますか？"))return; try{ await resDelete(id); setSel(null); await load(); }catch(e){} };
   if(edit) return <ResidentForm init={edit} onCancel={()=>setEdit(null)} onSave={save} others={(list||[]).map(r=>r.data&&r.data.name).filter(Boolean)}/>;
-  if(sel){ const cur=(list||[]).find(x=>x.id===sel.id)||sel; return <ResidentDetail me={me} res={cur} onBack={()=>setSel(null)} onEdit={()=>setEdit(cur)} onDel={()=>del(cur.id)} onChange={save}/>; }
+  if(sel){ const cur=(list||[]).find(x=>x.id===sel.id)||sel; return <ResidentDetail me={me} data={data} persist={persist} res={cur} onBack={()=>setSel(null)} onEdit={()=>setEdit(cur)} onDel={()=>del(cur.id)} onChange={save}/>; }
   const items=(list||[]).filter(r=>!q||(((r.data&&r.data.name)||"").includes(q)));
   return <Section title="利用者情報" note="認証済み。利用者を選ぶと詳細が見られます。">
     <div className="row-between"><button className="link-btn" onClick={onLogout}>専用ログアウト</button>{me.isAdmin&&<Btn onClick={()=>setEdit({id:"",data:{}})}>＋ 利用者を登録</Btn>}</div>
@@ -3642,7 +3662,7 @@ function ResidentForm({init,onCancel,onSave,others}){
     </Modal>}
   </Section>;
 }
-function ResidentDetail({me,res,onBack,onEdit,onDel,onChange}){
+function ResidentDetail({me,res,onBack,onEdit,onDel,onChange,data,persist}){
   const d=res.data||{}; const alg=!!(d.allergy&&d.allergy.has);
   const [showNotice,setShowNotice]=useState((d.notices&&d.notices.length>0));
   const [nfrom,setNfrom]=useState(""); const [ntext,setNtext]=useState(""); const [addN,setAddN]=useState(false);
@@ -3700,6 +3720,11 @@ function ResidentDetail({me,res,onBack,onEdit,onDel,onChange}){
         <div className="tiny" style={{marginTop:4}}>{(plans[0].meta&&plans[0].meta.name)||"計画"}{me.isAdmin&&<button className="mini-del" style={{marginLeft:8}} onClick={()=>delPlan(plans[0].id)}>🗑</button>}</div>
       </div>}
       {plans&&plans.length>1&&<><button className="link-btn" style={{marginTop:4}} onClick={()=>setShowArch(!showArch)}>{showArch?"過去の計画を閉じる":"過去の計画（アーカイブ）を見る"}</button>{showArch&&plans.slice(1).map(p=>(<div key={p.id} className="plan-row"><button className="link-btn" onClick={()=>openPlan(p.id)}>📄 {(p.meta&&p.meta.year)?p.meta.year+"年度：":""}{(p.meta&&p.meta.name)||"計画"}</button>{me.isAdmin&&<button className="mini-del" onClick={()=>delPlan(p.id)}>🗑</button>}</div>))}</>}
+      {data&&(()=>{ const nm=normName(d.name||""); if(!nm) return null; const hit=planItemsFor(data,d.name||""); const yr=hit?hit.yr:String(nendoOf()); return <div className="res-pe">
+        <div className="res-sec2">🎯 訓練目標の項目（本人・支援者）</div>
+        {me.isAdmin?<PlanItemsEditor key={yr+"_"+nm} data={data} persist={persist} me={me} yr={yr} nm={nm} label={d.name||nm}/>:(hit?<div className="plan-txt">{planItemsText(hit)}</div>:<p className="tiny">まだ登録がありません。</p>)}
+        <p className="tiny" style={{marginTop:4}}>ここと「日誌まとめ → 個別訓練計画の取り込み → 🎯 項目」は同じ内容です。どちらで直しても反映されます。（{yr}年度分）</p>
+      </div>; })()}
     <div className="row-between" style={{marginTop:16}}><button className="link-btn" onClick={onBack}>‹ 一覧へ戻る</button></div>
     </div>
     {showNotice&&(d.notices&&d.notices.length>0)&&<Modal title={(d.name||"")+" 様 へのお知らせ"} tint="#E4577A" onClose={()=>setShowNotice(false)}>
