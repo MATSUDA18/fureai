@@ -699,6 +699,9 @@
   .goal-lab.me{background:#FFE9EF;color:#B25E77;}
   .goal-lab.st{background:#E6F2E9;color:#3F7A52;}
 .goal-lab.gi{background:#E8EEFA;color:#3E5A86;}
+.ph-src{display:flex;gap:6px;margin-bottom:8px;}
+.ph-src button{flex:1;padding:10px 4px;border:1.5px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
+.ph-src button.on{background:#C9788F;border-color:#C9788F;color:#fff;}
 .ms-menu{margin:8px 0 6px;padding:8px 10px;border:1px solid #F0D9B5;border-radius:12px;background:#FFFBF2;}
 .ms-menu-l{display:block;font-weight:800;font-size:13px;color:#8A5A1E;margin-bottom:4px;}
 .ms-menu-l span{display:block;font-weight:400;font-size:11px;color:#A0825A;margin-top:1px;}
@@ -2150,7 +2153,7 @@ function Records({me,data,persist,reload}){
   const [dpOpen,setDpOpen]=useState(false);
   const fileRef=useRef(null);
   const PHOTO_CATS=["余暇活動","調理","食事メニュー","おやつ作り","清掃","イベント","その他"];
-  const [photoPick,setPhotoPick]=useState(false); const photoCatRef=useRef("");
+  const [photoPick,setPhotoPick]=useState(false); const albumRef=useRef(null); const [photoSrc,setPhotoSrc]=useState("cam"); const photoCatRef=useRef("");
   // 食事記録カレンダー
   const mealLog=data.mealLog||{};
   const [mealMonth,setMealMonth]=useState(()=>iso(new Date()).slice(0,7));
@@ -2209,7 +2212,7 @@ function Records({me,data,persist,reload}){
   useEffect(()=>{ let sig=mealMonth; for(let i=0;i<mealCells.length;i++){ const ds=mealCells[i]; if(!ds)continue; const v=mealView(ds); sig+="|"+ds+":"+v.dinner.menu+"#"+v.dinner.cook1+"#"+v.dinner.cook2+"#"+(v.dinner.img||"").slice(-24)+"/"+v.breakfast.menu+"#"+v.breakfast.cook1+"#"+v.breakfast.cook2+"#"+(v.breakfast.img||"").slice(-24); } if(sig===mealSigRef.current) return; mealSigRef.current=sig; let dead=false; mealPngRef.current=""; const t=setTimeout(async()=>{ try{ const u0=renderMealPng(null); if(dead)return; mealPngRef.current=u0; }catch(e){} const srcs=[]; for(let i=0;i<mealCells.length;i++){ const ds=mealCells[i]; if(!ds)continue; const v=mealView(ds); [v.dinner.img,v.breakfast.img].forEach(im=>{ if(im&&srcs.indexOf(im)<0)srcs.push(im); }); } const map={}; for(const s of srcs){ if(dead)return; try{ let ss=mealShrunkRef.current[s]; if(!ss){ ss=await resizeDataUrl(s,460,0.72); mealShrunkRef.current[s]=ss; } map[s]=await loadImg(ss); }catch(e){} } if(dead)return; try{ const u=renderMealPng(map); mealPngRef.current=u; }catch(e){} },200); return ()=>{dead=true;clearTimeout(t);}; },[mealMonth,data.mealLog]);
   useEffect(()=>{ const h=()=>document.body.classList.remove("printing"); window.addEventListener("afterprint",h); return ()=>window.removeEventListener("afterprint",h); },[]);
   const printMealA3=()=>{ let png=mealPngRef.current; if(!png){ try{ png=renderMealPng(null); mealPngRef.current=png; }catch(e){} } if(!png){ flash("印刷用画像の生成に失敗しました"); return; } const w=window.open("","_blank"); if(!w){ flash("ポップアップがブロックされました。設定をご確認ください"); return; } const doc="<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>食事記録 印刷</title><style>@page{size:A3 landscape;margin:5mm;}html,body{margin:0;padding:0;background:#fff;}#bar{position:fixed;top:0;left:0;right:0;background:#B25E77;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;font-family:sans-serif;font-size:13px;z-index:9;box-shadow:0 2px 6px rgba(0,0,0,.2);}#bar button{background:#fff;color:#B25E77;border:none;border-radius:999px;padding:9px 20px;font-size:15px;font-weight:700;white-space:nowrap;}#pic{width:100%;height:auto;display:block;}@media screen{#pic{margin-top:56px;}}@media print{#bar{display:none!important;}#pic{max-width:100%;max-height:220mm;width:auto;height:auto;margin:0 auto;display:block;margin-top:0;}}</style></head><body><div id='bar'><span>右の「プリント」で印刷できます。閉じるときはこのタブを閉じてください。</span><button type='button' onclick='window.print()'>プリント</button></div><img id='pic' src='"+png+"' onload=\"setTimeout(function(){try{window.focus();window.print();}catch(e){}},350)\"/></body></html>"; w.document.open(); w.document.write(doc); w.document.close(); };
-  const startPhoto=(cat)=>{ photoCatRef.current=cat||""; setPhotoPick(false); if(sel.filter(u=>dayUsers.includes(u)).length===0){ flash("先に利用者を選んでください"); return; } setTimeout(()=>{ if(fileRef.current) fileRef.current.click(); },0); };
+  const startPhoto=(cat,src)=>{ photoCatRef.current=cat||""; setPhotoPick(false); if(sel.filter(u=>dayUsers.includes(u)).length===0){ flash("先に利用者を選んでください"); return; } const r=(src||photoSrc)==="album"?albumRef.current:fileRef.current; setTimeout(()=>{ if(r) r.click(); },0); };
   // 配慮メモ（本人の取扱説明）
   const careNotes=data.careNotes||[];
   const visibleNotes=careNotes.filter(n=>sel.includes(n.user)&&n.level!=="管理者へ");
@@ -2294,7 +2297,7 @@ function Records({me,data,persist,reload}){
   const loadPhotos=async()=>{ if(!SB_ON){ setPhotos([]); return; } try{ setPhotos(await sbListPhotos(af,at)); }catch(e){ setPhotos([]); } };
   useEffect(()=>{ if(view==="album"){ setPhotos(null); loadPhotos(); } },[view,af,at]);
   useEffect(()=>{ setSel([]); },[date, dayUsers.join("|")]);
-  const onFile=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f)return; if(sel.length===0){ flash("先に利用者を選んでください"); return; } if(!SB_ON){ flash("写真の保存には共有DBの設定が必要です"); return; } const cat=photoCatRef.current||""; setBusy(true); try{ const full=await compressImage(f,900,0.6); const thumb=await compressImage(f,160,0.5); const id=uid()+"_"+Date.now(); const ts=new Date().toISOString(); await sbInsertPhoto({id, meta:{users:sel, ts, thumb, cat}, image:full, created:ts}); await pushRecords("📷 写真"+(cat?("（"+cat+"）"):""),{photoId:id, thumb, cat}); flash("写真を記録しました"+(cat?("："+cat):"")); if(view==="album"){ try{ await loadPhotos(); }catch(e){} } }catch(err){ flash("写真の保存に失敗（写真表の設定をご確認ください）"); } finally{ setBusy(false); photoCatRef.current=""; } };
+  const onFile=async(e)=>{ const fs=Array.from((e.target.files)||[]).slice(0,10); e.target.value=""; if(!fs.length)return; if(sel.length===0){ flash("先に利用者を選んでください"); return; } if(!SB_ON){ flash("写真の保存には共有DBの設定が必要です"); return; } const cat=photoCatRef.current||""; setBusy(true); let ok=0; try{ for(const f of fs){ const full=await compressImage(f,900,0.6); const thumb=await compressImage(f,160,0.5); const id=uid()+"_"+Date.now(); const ts=new Date().toISOString(); await sbInsertPhoto({id, meta:{users:sel, ts, thumb, cat}, image:full, created:ts}); await pushRecords("📷 写真"+(cat?("（"+cat+"）"):""),{photoId:id, thumb, cat}); ok++; } flash("写真を記録しました"+(fs.length>1?("（"+ok+"枚）"):"")+(cat?("："+cat):"")); if(view==="album"){ try{ await loadPhotos(); }catch(e){} } }catch(err){ flash(ok?("写真を"+ok+"枚記録しましたが、残りは保存できませんでした"):"写真の保存に失敗（写真表の設定をご確認ください）"); } finally{ setBusy(false); photoCatRef.current=""; } };
   const openFull=async(id)=>{ if(!id||!SB_ON)return; try{ const p=await sbPhotoFull(id); if(p) setPv(p); else flash("写真が見つかりません"); }catch(e){ flash("写真を開けませんでした"); } };
   const delPhoto=async(id)=>{ if(!confirm("この写真を削除しますか？"))return; try{ await sbDeletePhoto(id); setPhotos(p=>(p||[]).filter(x=>x.id!==id)); setPv(null); }catch(e){} };
   const savePvEdit=async(du)=>{ if(!pv){ setPvCrop(false); return; } setBusy(true); try{ const full=await resizeDataUrl(du,1000,0.65); const thumb=await resizeDataUrl(du,160,0.5); const oldId=pv.id; const newId=uid()+"_"+Date.now(); const meta=Object.assign({},pv.meta||{},{thumb}); const created=pv.created||new Date().toISOString(); await sbInsertPhoto({id:newId,meta,image:full,created}); try{ const recs=(data.records||[]).filter(r=>r&&r.photoId===oldId); for(const r of recs){ await recUpdate(r.id,Object.assign({},r,{photoId:newId,thumb})); } if(recs.length&&reload){ await reload(); } }catch(_){} try{ await sbDeletePhoto(oldId); }catch(_){} setPv(p=>p?Object.assign({},p,{id:newId,image:full,meta,created}):p); setPhotos(ps=>(ps||[]).map(x=>x.id===oldId?Object.assign({},x,{id:newId,meta,created}):x)); flash("写真を更新しました"); }catch(e){ flash("更新に失敗しました"); } finally{ setBusy(false); setPvCrop(false); } };
@@ -2420,7 +2423,7 @@ function Records({me,data,persist,reload}){
       <button className="recbtn" style={{width:"100%",background:"#FFF3E6",borderColor:"#F0C98A",color:"#B07A2E",marginBottom:8,padding:"10px"}} onClick={()=>{setMenuFor(date);setMenuRaw("");setMenuD("");setMenuB("");setMenuOpen(true);}}>🍱 配食メニューを貼り付け（晩・朝をまとめて保存）</button>
       <div className="rec-quick">
         <button className="recbtn vit" onClick={()=>setVit({sys:"",dia:"",hr:"",temp:""})}>🩺 バイタル測定（血圧・体温）</button>
-        <button className="recbtn cam" onClick={()=>setPhotoPick(true)} disabled={busy}>📷 写真をとる（用途を選ぶ）</button>
+        <button className="recbtn cam" onClick={()=>setPhotoPick(true)} disabled={busy}>📷 写真（撮る・アルバムから選ぶ）</button>
       </div>
       <p className="tiny" style={{textAlign:"center",margin:"2px 0 6px",color:"#B0895A"}}>🩺はバイタル専用／📷は活動・調理・食事・イベント等の写真用です</p>
       {useTime&&<div className="pastmode-banner">⏱ 過去日時モードで記録中：{fmtDate(mDate)}　{mH}:{String(mM).padStart(2,"0")}<br/><span className="tiny" style={{fontWeight:400}}>下の利用者と項目を押すと、この日時で保存されます（閉じるまで続きます）。</span></div>}
@@ -2513,13 +2516,15 @@ function Records({me,data,persist,reload}){
         {isMealRec(r)&&<button className="mini-key" title="LINEなどに送る" onClick={()=>openMealShare(r)}>📤</button>}<button className="mini-key" onClick={()=>openEditRec(r)}>✏️</button><button className="mini-del" onClick={()=>delRec(r.id)}>🗑</button></span></div>;})}</div>
     </>}
     <input ref={fileRef} data-cam="1" type="file" accept="image/*" onChange={onFile} style={{display:"none"}}/>
+    <input ref={albumRef} type="file" accept="image/*" multiple onChange={onFile} style={{display:"none"}}/>
     {photoPick&&<Modal title="📷 どの写真ですか？" tint="#C9788F" onClose={()=>setPhotoPick(false)}>
-      <p className="hint">用途を選ぶと、その場でカメラが開きます。記録に「写真（用途）」として残ります。</p>
+      <div className="ph-src"><button className={photoSrc==="cam"?"on":""} onClick={()=>setPhotoSrc("cam")}>📷 カメラで撮る</button><button className={photoSrc==="album"?"on":""} onClick={()=>setPhotoSrc("album")}>🖼 アルバムから選ぶ</button></div>
+      <p className="hint">{photoSrc==="album"?"用途を選ぶと、スマホのアルバムが開きます（一度に10枚まで選べます）。":"用途を選ぶと、その場でカメラが開きます。"}記録に「写真（用途）」として残ります。</p>
       <div className="chk-grid" style={{gridTemplateColumns:"repeat(2,1fr)",gap:8}}>{PHOTO_CATS.map(c=><Btn key={c} kind="ghost2" onClick={()=>startPhoto(c)}>{c}</Btn>)}</div>
-      <div className="row-end" style={{marginTop:8}}><button className="link-btn" onClick={()=>startPhoto("")}>用途なしで撮る</button></div>
+      <div className="row-end" style={{marginTop:8}}><button className="link-btn" onClick={()=>startPhoto("")}>{photoSrc==="album"?"用途なしで選ぶ":"用途なしで撮る"}</button></div>
     </Modal>}
     {view==="album"&&<div>
-      <button className="recbtn cam" style={{width:"100%",marginBottom:8,padding:"10px"}} onClick={()=>setPhotoPick(true)} disabled={busy}>📷 写真をとる（用途を選ぶ）</button>
+      <button className="recbtn cam" style={{width:"100%",marginBottom:8,padding:"10px"}} onClick={()=>setPhotoPick(true)} disabled={busy}>📷 写真（撮る・アルバムから選ぶ）</button>
       <p className="tiny" style={{textAlign:"center",marginBottom:6,color:"#B0895A"}}>上で利用者を選んでから撮影してください。撮った写真はこの一覧に入ります。</p>
       <div className="album-filter">
         <label>開始<input type="date" value={af} onChange={e=>setAf(e.target.value)}/></label>
@@ -2892,7 +2897,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.202〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.203〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
