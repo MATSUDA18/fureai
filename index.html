@@ -1214,6 +1214,8 @@ function mealPhotoPick(cands,sel){ if(sel==="none") return null; const c=(sel&&s
 function stripPhotoLines(t){ return String(t||"").split("\n").filter(l=>!/^\s*(\d{1,2}[:：]\d{2}\s*)?📷/.test(l)).join("\n"); }
 function normName(s){return String(s||"").replace(/[\s　]/g,"").replace(/^[^぀-ヿ一-鿿]+/,"").replace(/(様|さま|さん|殿|くん|君|ちゃん)+$/,"");}
 /* ver.205: 名前の後ろに「様」などが付いたまま登録された個別訓練計画のキーを、記録ページの利用者名と合うように直す */
+/* ver.210: AI（Claude API）のエラーを日本語で分かりやすく */
+function aiErrJa(m){ const t=String(m||""); if(/credit balance is too low|billing|purchase credits/i.test(t)) return "AIの利用残高（クレジット）がなくなっています。管理者が Anthropic のコンソール（console.anthropic.com）の「Plans & Billing」でクレジットを追加すると、また使えるようになります。（アプリの不具合ではありません）"; if(/invalid x-api-key|authentication|api[_ -]?key/i.test(t)) return "AIのAPIキーが正しくないか、無効になっています。AI相談タブの「AIの設定」でキーを確認してください。"; if(/rate limit|too many requests/i.test(t)) return "AIへの問い合わせが混み合っています。1〜2分おいてから、もう一度お試しください。"; if(/overloaded|529/i.test(t)) return "AIのサーバーが混み合っています。しばらくしてから、もう一度お試しください。"; if(/model/i.test(t)&&/not.?found|does not exist/i.test(t)) return "AIのモデル設定が古くなっています。松田さんに連絡してください。（"+t+"）"; return t||"AIでエラーが出ました"; }
 /* ver.209: 次回利用予定日（利用日×利用者）。記録ページと日誌まとめで共通 */
 function nextVisitOf(data,date,user){ return (((data&&data.nextVisit)||{})[date]||{})[normName(user)]||""; }
 function nextVisitPatch(data,date,user,val){ const nv=Object.assign({},(data&&data.nextVisit)||{}); const day=Object.assign({},nv[date]||{}); const k=normName(user); if(val) day[k]=val; else delete day[k]; if(Object.keys(day).length) nv[date]=day; else delete nv[date]; return {nextVisit:nv}; }
@@ -1263,7 +1265,7 @@ function planTablePart(text){ let t=String(text||""); const a=t.search(/個別�
 async function aiSplitPlan(apiKey,text){
   const part=planTablePart(text); if(!/訓練/.test(part)) throw new Error("計画の表の部分が見つかりません");
   const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5",max_tokens:2500,system:PLAN_SPLIT_SYS,messages:[{role:"user",content:part}]})});
-  const d=await res.json(); if(d.error) throw new Error(d.error.message||"AIエラー");
+  const d=await res.json(); if(d.error) throw new Error(aiErrJa(d.error.message));
   const txt=(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n"); const m=txt.match(/\{[\s\S]*\}/); if(!m) throw new Error("AIの回答を読み取れませんでした");
   const j=JSON.parse(m[0]); const out=planItemsClean(j); if(planItemsEmpty(out)) throw new Error("項目を振り分けられませんでした"); return out;
 }
@@ -1443,7 +1445,7 @@ function Nisshi({me,data,persist}){
       const ctx=await gatherCtx();
       const um="利用者："+user+"\n対象："+fmtDate(date)+" 16:00〜翌朝\n\n【この日の記録（時刻 内容）】\n"+recText+ctx+"\n\n【指示】上記をもとに【利用のご様子】の本文のみを書いてください（JSONやラベル・前置きは不要、本文だけ）。12ptで読みやすくA4一枚に収まるよう簡潔に。具体的な出来事は時刻つきの活動記録に残っているので、まとめでは繰り返さず一日の様子・変化・できたことの要点だけにしてください。個別訓練計画や前回の記録があれば、目標に沿ってできた点・前回より良くなった点を前向きに自然に触れてください。トーン："+(styleMap[style]||styleMap.normal);
       const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5",max_tokens:1500,system:NISSHI_SYS,messages:[{role:"user",content:um}]})});
-      const d=await res.json(); if(d.error){ setErr("AIエラー："+(d.error.message||"")); setLoading(false); return; }
+      const d=await res.json(); if(d.error){ setErr("AIエラー："+aiErrJa(d.error.message)); setLoading(false); return; }
       let txt=(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("").trim().replace(/```/g,"").trim();
       if(txt) setField("appearance",txt);
     }catch(e){ setErr("接続に失敗しました。通信状況をご確認ください。"); }
@@ -1459,7 +1461,7 @@ function Nisshi({me,data,persist}){
       um+="\n\n※個別訓練計画があれば本人の目標に沿ってできた点を、前回の記録があれば前回より良くなった点・続けられている点を、ご様子の中で前向きに自然に触れてください（決めつけず事実ベース、無理に全部は入れない）。\n\n上記からJSONを作成してください。";
       const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5",max_tokens:4000,system:NISSHI_SYS,messages:[{role:"user",content:um}]})});
       const d=await res.json();
-      if(d.error){ setErr("AIエラー："+(d.error.message||"")); setLoading(false); return; }
+      if(d.error){ setErr("AIエラー："+aiErrJa(d.error.message)); setLoading(false); return; }
       let txt=(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("").trim();
       txt=txt.replace(/```json/g,"").replace(/```/g,"").trim();
       let obj=null; try{ obj=JSON.parse(txt); }catch(e){ const mm=txt.match(/\{[\s\S]*\}/); if(mm){ try{ obj=JSON.parse(mm[0]); }catch(e2){ obj=null; } } }
@@ -2998,7 +3000,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.209〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.210〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4333,7 +4335,7 @@ function Consult({data,me}){
         body:JSON.stringify({model:"claude-sonnet-5",max_tokens:3000,system:aiMask(buildSystem(data)+aiGuideText(data,target),nameMap)+"\n\n【名前の扱い】個人情報保護のため、利用者と職員の名前は「利用者AB12」「職員CD34」のような番号に置き換えてあります。回答では、その番号をそのまま（変えずに）使ってください。番号から本名を推測したり尋ねたりしないでください。"+((target&&codeOf(target))?("\n\n【記録の参照】職員は「"+codeOf(target)+"」さんについて質問しています。以下はアプリに記録された事実です。日時や回数を聞かれたら、必ずこの記録だけを根拠に正確に答え、記録に無いことは「記録にありません」と伝えてください。推測で時刻を補わないでください。時刻は日本時間です。\n\n"+aiMask((aiResidentText(resInfoOf(target),codeOf(target))||("【"+codeOf(target)+"さんの利用者情報】登録がありません。"))+"\n\n"+aiPlanText(data,target,codeOf(target))+"\n\n"+aiNisshiText(nsr,codeOf(target),span)+"\n\n"+aiRecordContext(data.records,target,codeOf(target),span),nameMap)):""),messages:history.map(m=>({role:m.role,content:aiMask(m.content,nameMap)}))}),
       });
       const d=await res.json();
-      if(d.error){setError("AIからの応答でエラーが出ました："+(d.error.message||"")); setMessages(history); }
+      if(d.error){setError("AIからの応答でエラーが出ました："+aiErrJa(d.error.message)); setMessages(history); }
       else{ let txt=aiUnmask((d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim(),nameMap);
         if(d.stop_reason==="max_tokens"&&txt){ txt+="\n\n……（回答が長くなったため、ここで止まりました。続きが必要なときは「続きを教えて」と送ってください）"; }
         setMessages([...history,{role:"assistant",content:txt||"うまく答えられませんでした。もう一度お試しください。"}]); if(txt&&SB_ON) aiLogAdd((me&&me.name)||"",{u:target||"",q:content,a:txt}); }
