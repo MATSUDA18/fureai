@@ -702,6 +702,12 @@
 .ph-src{display:flex;gap:6px;margin-bottom:8px;}
 .ph-src button{flex:1;padding:10px 4px;border:1.5px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
 .ph-src button.on{background:#C9788F;border-color:#C9788F;color:#fff;}
+.nv-box{margin:6px 0 8px;padding:8px 10px;border:1px solid #CFE3F2;border-radius:12px;background:#F4F9FD;}
+.nv-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;}
+.nv-l{font-size:13px;color:#3D73A6;font-weight:700;}
+.nv-l b{margin-left:6px;color:#4A3F45;}
+.nv-row input{padding:6px 8px;border:1px solid #CFE3F2;border-radius:8px;font-size:15px;background:#fff;}
+.nv-ja{font-size:13px;color:#3D73A6;font-weight:700;}
 .bulk-date{padding:7px 8px;border:1px solid #E8C3CF;border-radius:8px;font-size:15px;margin-top:4px;}
 .res-pe{margin-top:12px;}
 .res-pe .pe-box{margin-top:6px;}
@@ -1208,6 +1214,11 @@ function mealPhotoPick(cands,sel){ if(sel==="none") return null; const c=(sel&&s
 function stripPhotoLines(t){ return String(t||"").split("\n").filter(l=>!/^\s*(\d{1,2}[:：]\d{2}\s*)?📷/.test(l)).join("\n"); }
 function normName(s){return String(s||"").replace(/[\s　]/g,"").replace(/^[^぀-ヿ一-鿿]+/,"").replace(/(様|さま|さん|殿|くん|君|ちゃん)+$/,"");}
 /* ver.205: 名前の後ろに「様」などが付いたまま登録された個別訓練計画のキーを、記録ページの利用者名と合うように直す */
+/* ver.209: 次回利用予定日（利用日×利用者）。記録ページと日誌まとめで共通 */
+function nextVisitOf(data,date,user){ return (((data&&data.nextVisit)||{})[date]||{})[normName(user)]||""; }
+function nextVisitPatch(data,date,user,val){ const nv=Object.assign({},(data&&data.nextVisit)||{}); const day=Object.assign({},nv[date]||{}); const k=normName(user); if(val) day[k]=val; else delete day[k]; if(Object.keys(day).length) nv[date]=day; else delete nv[date]; return {nextVisit:nv}; }
+function nextPlannedVisit(data,date,user){ const k=normName(user); const dp=(data&&data.dayPlans)||{}; const ds=Object.keys(dp).filter(d=>d>date&&((dp[d]&&dp[d].users)||[]).some(u=>normName(u)===k)).sort(); return ds[0]||""; }
+function ymdJa(ds){ if(!ds) return ""; const d=new Date(ds+"T00:00:00"); return (d.getMonth()+1)+"月"+d.getDate()+"日（"+["日","月","火","水","木","金","土"][d.getDay()]+"）"; }
 function planKeysFix(data){ let changed=false; const out={}; ["trainingPlans","planItems","trainingPlansMeta"].forEach(f=>{ const src=(data&&data[f])||null; if(!src) return; const nf={}; Object.keys(src).forEach(y=>{ const ym=src[y]; if(!ym||typeof ym!=="object"){ nf[y]=ym; return; } const ny={}; Object.keys(ym).forEach(k=>{ const nk=normName(k)||k; if(nk!==k) changed=true; if(ny[nk]!=null&&nk!==k){ return; } ny[nk]=ym[k]; }); nf[y]=ny; }); out[f]=nf; }); return changed?out:null; }
 /* ===== 個別訓練計画の項目（本人／支援者） ===== */
 const PLAN_KEYS=[{k:"adl",label:"日常生活動作訓練",sub:"食事・入浴・宿泊・整容等",tag:"日常生活動作"},{k:"app",label:"応用日常生活動作訓練",sub:"調理・洗濯・清掃等",tag:"応用日常生活動作"},{k:"env",label:"環境適応訓練",sub:"",tag:"環境適応"}];
@@ -1402,7 +1413,7 @@ function Nisshi({me,data,persist}){
   const _mealRec=(which)=>{ for(let i=recs.length-1;i>=0;i--){ if(recs[i].meal===which) return recs[i]; } return null; };
   const _dnR=_mealRec("晩"); const _brR=_mealRec("朝");
   const _lv=(r,k)=>(r&&r[k]!=null)?r[k]:"";
-  const buildInitial=(obj)=>Object.assign({name:user,period:fmtDate(date)+" 16:00 〜 翌朝",writer:(nightStaffOf(data,date).join("・")||me.name),v1:_V1,v2:_V2,vitals1:_vtext(_V1),vitals2:_vtext(_V2),urine:_findT(/排\s*尿/),stool:_findT(/排\s*便/),medication:"",staff:(shiftStaffLabel(data,date)||[nplan.s1,nplan.s2].filter(Boolean).join("・")),program:progText,dinnerMenu:menuSourceOf(data,date,"d"),dinnerAmount:"",dinnerMainLeft:_lv(_dnR,"mainLeft"),dinnerSideLeft:_lv(_dnR,"sideLeft"),breakfastMenu:menuSourceOf(data,date,"b"),breakfastAmount:"",breakfastMainLeft:_lv(_brR,"mainLeft"),breakfastSideLeft:_lv(_brR,"sideLeft"),appearance:"",special:"",nextRequest:"",nextVisitDate:""}, obj||{}, {name:user,period:fmtDate(date)+" 16:00 〜 翌朝"});
+  const buildInitial=(obj)=>Object.assign({name:user,period:fmtDate(date)+" 16:00 〜 翌朝",writer:(nightStaffOf(data,date).join("・")||me.name),v1:_V1,v2:_V2,vitals1:_vtext(_V1),vitals2:_vtext(_V2),urine:_findT(/排\s*尿/),stool:_findT(/排\s*便/),medication:"",staff:(shiftStaffLabel(data,date)||[nplan.s1,nplan.s2].filter(Boolean).join("・")),program:progText,dinnerMenu:menuSourceOf(data,date,"d"),dinnerAmount:"",dinnerMainLeft:_lv(_dnR,"mainLeft"),dinnerSideLeft:_lv(_dnR,"sideLeft"),breakfastMenu:menuSourceOf(data,date,"b"),breakfastAmount:"",breakfastMainLeft:_lv(_brR,"mainLeft"),breakfastSideLeft:_lv(_brR,"sideLeft"),appearance:"",special:"",nextRequest:"",nextVisitDate:""}, obj||{}, {name:user,period:fmtDate(date)+" 16:00 〜 翌朝"}, (()=>{ const nv=nextVisitOf(data,date,user); return nv?{nextVisitDate:nv}:{}; })());
   const emptyForm=()=>{ setErr(""); setF(buildInitial({program:progText})); };
   const markKw=(ff)=> ff.status==="submitted"?("#SUB:"+(ff.submittedBy||"")+"#"):ff.status==="reviewed"?("#REV:"+(ff.reviewedBy||"")+"#"):"";
   const persistNs=async(st,extra,msg)=>{ if(!f)return; if(!SB_ON){flash2("共有DBが必要です");return;} try{ const status=st||f.status||"draft"; const ff=Object.assign({},f,{status,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b")},extra||{}); const id="ns_"+(ff.name||"user")+"_"+date; const kw=[ff.name,ff.appearance,ff.special,ff.program,ff.staff,ff.dinnerMenu,ff.breakfastMenu,ff.vitals1,markKw(ff),(ff.styleRef?"#STYLEREF#":"")].filter(Boolean).join(" "); await nsSave({id,user_name:ff.name||"",biz_date:date,sex:(resSex[ff.name]||""),keywords:kw,data:ff,created:new Date().toISOString()}); setF(ff); flash2(msg||"保存しました"); }catch(e){ setErr("保存に失敗（nisshi表の設定をご確認ください）"); } };
@@ -1698,7 +1709,7 @@ function Nisshi({me,data,persist}){
         {me.isAdmin&&<label className="chk" style={{marginTop:6,background:"#FFF6F8",borderRadius:10,padding:"8px 10px",border:"1px solid #F0D3DB"}}><input type="checkbox" checked={!!f.styleRef} onChange={e=>setField("styleRef",e.target.checked)}/> ✍ このまとめ方を今後のAIまとめの<b>手本にする</b>（管理者が整えた見本として参照）</label>}
         {f.styleRef&&<div className="tiny" style={{color:"#B25E77",fontWeight:700,marginTop:2}}>✍ 管理者修正・AIまとめ参照見本</div>}</div>
       <div className="nf"><label>特記事項</label><textarea rows={3} value={f.special} onChange={e=>setField("special",e.target.value)}/></div>
-      <div className="nf"><label>次回利用予定日</label><input type="date" value={f.nextVisitDate||""} onChange={e=>setField("nextVisitDate",e.target.value)}/>{f.nextVisitDate&&<div className="tiny">{(()=>{const d=new Date(f.nextVisitDate+"T00:00:00");return (d.getMonth()+1)+"月"+d.getDate()+"日（"+["日","月","火","水","木","金","土"][d.getDay()]+"曜日）";})()}</div>}</div>
+      <div className="nf"><label>次回利用予定日</label><input type="date" value={f.nextVisitDate||""} onChange={e=>{ const v=e.target.value; setField("nextVisitDate",v); if(persist) persist(Object.assign({},data,nextVisitPatch(data,date,user,v))); }}/>{!f.nextVisitDate&&(()=>{ const np=nextPlannedVisit(data,date,user); return np?<button type="button" className="link-btn" style={{marginLeft:8}} onClick={()=>{ setField("nextVisitDate",np); if(persist) persist(Object.assign({},data,nextVisitPatch(data,date,user,np))); }}>予定表から：{ymdJa(np)}を入れる</button>:null; })()}<div className="tiny">記録ページの「次回利用予定日」と同じです。どちらで入れても反映されます。</div>{f.nextVisitDate&&<div className="tiny">{(()=>{const d=new Date(f.nextVisitDate+"T00:00:00");return (d.getMonth()+1)+"月"+d.getDate()+"日（"+["日","月","火","水","木","金","土"][d.getDay()]+"曜日）";})()}</div>}</div>
       <div className="nf"><label>次回へのお願い（日程・ご連絡など。※家族向けのAI文は入りません）</label><input value={f.nextRequest} onChange={e=>setField("nextRequest",e.target.value)}/>{activeNotices(date).length>0&&<div className="tiny" style={{marginTop:4,color:"#B25E77"}}>この期間の共通連絡（自動で出力に入ります）：{activeNotices(date).map((t,i)=><div key={i}>・{t}</div>)}</div>}</div>
       <div className="nf ns-ph">
         <label>📷 Excelに入れる写真</label>
@@ -2426,7 +2437,8 @@ function Records({me,data,persist,reload}){
         <div className="row-end"><Btn onClick={addCareNote}>登録する</Btn></div>
       </div>}
     </div>}
-    {sel.length>0&&<PlanGoals data={data} me={me} users={sel.filter(u=>dayUsers.includes(u))} date={effDate} onWrite={goalWrite}/>}
+    {sel.filter(u=>dayUsers.includes(u)).length>0&&<div className="nv-box">{sel.filter(u=>dayUsers.includes(u)).map(u=>{ const v=nextVisitOf(data,effDate,u); const np=nextPlannedVisit(data,effDate,u); return <div key={u} className="nv-row"><span className="nv-l">📅 次回利用予定日<b>{u}</b></span><input type="date" value={v} onChange={e=>persist(Object.assign({},data,nextVisitPatch(data,effDate,u,e.target.value)))}/>{v?<span className="nv-ja">{ymdJa(v)}</span>:(np?<button className="link-btn" onClick={()=>persist(Object.assign({},data,nextVisitPatch(data,effDate,u,np)))}>予定表：{ymdJa(np)}</button>:<span className="tiny">未定</span>)}</div>; })}<div className="tiny">日誌まとめの「次回利用予定日」と同じ欄です（{ymdJa(effDate)}の利用分）。</div></div>}
+      {sel.length>0&&<PlanGoals data={data} me={me} users={sel.filter(u=>dayUsers.includes(u))} date={effDate} onWrite={goalWrite}/>}
     <div className="tl-modes" style={{marginBottom:12}}>
       <button className={"seg "+(view==="log"?"on":"")} onClick={()=>setView("log")}>記録</button>
       <button className={"seg "+(view==="album"?"on":"")} onClick={()=>setView("album")}>📷 写真記録</button>
@@ -2986,7 +2998,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.208〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.209〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
