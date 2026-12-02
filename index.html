@@ -702,6 +702,7 @@
 .ph-src{display:flex;gap:6px;margin-bottom:8px;}
 .ph-src button{flex:1;padding:10px 4px;border:1.5px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
 .ph-src button.on{background:#C9788F;border-color:#C9788F;color:#fff;}
+.bulk-date{padding:7px 8px;border:1px solid #E8C3CF;border-radius:8px;font-size:15px;margin-top:4px;}
 .res-pe{margin-top:12px;}
 .res-pe .pe-box{margin-top:6px;}
 .bulk-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 6px;flex-wrap:wrap;}
@@ -2331,15 +2332,20 @@ function Records({me,data,persist,reload}){
   const [selMode,setSelMode]=useState(false); const [selIds,setSelIds]=useState([]); const [bulk,setBulk]=useState(null);
   const togSel=(id)=>setSelIds(a=>a.indexOf(id)>=0?a.filter(x=>x!==id):a.concat([id]));
   const minKey=(ts)=>{ const d=new Date(ts); return iso(d)+" "+hm(ts); };
-  const openBulk=(ids)=>{ const recs=(data.records||[]).filter(r=>r&&ids.indexOf(r.id)>=0).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))); if(!recs.length){ flash("記録を選んでください"); return; } const d=new Date(recs[0].ts); setBulk({ids:recs.map(r=>r.id),on:recs.map(r=>r.id),tOn:false,h:d.getHours(),mi:d.getMinutes(),txMode:"keep",tx:"",cat:"",uMode:"keep",uTo:"",uAdd:[],busy:false}); };
+  const openBulk=(ids)=>{ const recs=(data.records||[]).filter(r=>r&&ids.indexOf(r.id)>=0).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))); if(!recs.length){ flash("記録を選んでください"); return; } const d=new Date(recs[0].ts); setBulk({ids:recs.map(r=>r.id),on:recs.map(r=>r.id),dMode:"keep",dDate:iso(d),dShift:1,tOn:false,h:d.getHours(),mi:d.getMinutes(),txMode:"keep",tx:"",cat:"",uMode:"keep",uTo:"",uAdd:[],busy:false}); };
   const setB=(k,v)=>setBulk(b=>b?Object.assign({},b,{[k]:v}):b);
   const bulkRecs=()=>(data.records||[]).filter(r=>r&&bulk&&bulk.on.indexOf(r.id)>=0);
   const bulkApply=async()=>{ const b=bulk; if(!b) return; const recs=bulkRecs(); if(!recs.length){ flash("記録を選んでください"); return; }
     const txt=String(b.tx||"").trim(); if((b.txMode==="add"||b.txMode==="set")&&!txt){ flash("書き足す（置き換える）文を入れてください"); return; } if(b.uMode==="move"&&!b.uTo){ flash("付け替える利用者を選んでください"); return; } if(b.uMode==="add"&&!b.uAdd.length){ flash("追加する利用者を選んでください"); return; }
-    if(!b.tOn&&b.txMode==="keep"&&!b.cat&&b.uMode==="keep"){ flash("変える項目を選んでください"); return; }
+    if(b.dMode==="set"&&!b.dDate){ flash("日付を選んでください"); return; }
+    if(b.dMode==="keep"&&!b.tOn&&b.txMode==="keep"&&!b.cat&&b.uMode==="keep"){ flash("変える項目を選んでください"); return; }
     setB("busy",true); let n=0, added=0;
     try{ for(const r of recs){ const rec=Object.assign({},r); Object.keys(rec).forEach(k=>{ if(k.charAt(0)==="_") delete rec[k]; });
-        if(b.tOn){ const d=new Date(r.ts); rec.ts=new Date(d.getFullYear(),d.getMonth(),d.getDate(),b.h,b.mi,d.getSeconds()).toISOString(); }
+        { const d=new Date(r.ts); let Y=d.getFullYear(), M=d.getMonth(), D=d.getDate(), H=d.getHours(), Mi=d.getMinutes();
+          if(b.dMode==="set"){ const nd=new Date(b.dDate+"T00:00:00"); Y=nd.getFullYear(); M=nd.getMonth(); D=nd.getDate(); }
+          else if(b.dMode==="shift"){ const nd=new Date(Y,M,D+Number(b.dShift||0)); Y=nd.getFullYear(); M=nd.getMonth(); D=nd.getDate(); }
+          if(b.tOn){ H=b.h; Mi=b.mi; }
+          if(b.dMode!=="keep"||b.tOn) rec.ts=new Date(Y,M,D,H,Mi,d.getSeconds()).toISOString(); }
         if(b.cat&&/^📷 写真/.test(String(rec.item||""))){ rec.item=String(rec.item).replace(/^📷 写真(（[^）]*）)?/,"📷 写真（"+b.cat+"）"); rec.cat=b.cat; }
         if(b.txMode==="add") rec.item=String(rec.item||"")+txt; else if(b.txMode==="set") rec.item=txt;
         if(b.uMode==="move") rec.user=b.uTo;
@@ -2664,9 +2670,13 @@ function Records({me,data,persist,reload}){
     {pvCrop&&pv&&<CropModal src={pv.image} onCancel={()=>setPvCrop(false)} onDone={savePvEdit}/>}
     {bulk&&<Modal title={"📝 まとめて編集（"+bulk.on.length+"件）"} tint="#C9788F" onClose={()=>!bulk.busy&&setBulk(null)}>
       <div className="bulk-list">{(data.records||[]).filter(r=>r&&bulk.ids.indexOf(r.id)>=0).sort((a,b)=>String(a.ts).localeCompare(String(b.ts))).map(r=><label key={r.id} className="bulk-li"><input type="checkbox" checked={bulk.on.indexOf(r.id)>=0} onChange={()=>setB("on",bulk.on.indexOf(r.id)>=0?bulk.on.filter(x=>x!==r.id):bulk.on.concat([r.id]))}/><span className="rec-time">{hm(r.ts)}</span><span className="bulk-u">{r.user}</span>{r.thumb&&<img className="rec-thumb" src={r.thumb} alt=""/>}<span className="bulk-it">{r.item}</span></label>)}</div>
+      <div className="bulk-sec"><b>📅 日付</b><div className="chk-row">{[["keep","変えない"],["set","日付をそろえる"],["shift","日数をずらす"]].map(([v,l])=><label key={v} className="chk"><input type="radio" name="bulkd" checked={bulk.dMode===v} onChange={()=>setB("dMode",v)}/>{l}</label>)}</div>
+        {bulk.dMode==="set"&&<input type="date" value={bulk.dDate} onChange={e=>setB("dDate",e.target.value)} className="bulk-date"/>}
+        {bulk.dMode==="shift"&&<div className="ab-pick"><select value={bulk.dShift} onChange={e=>setB("dShift",+e.target.value)}>{[-7,-6,-5,-4,-3,-2,-1,1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n>0?(n+"日あと（未来）へ"):(Math.abs(n)+"日まえ（過去）へ")}</option>)}</select></div>}
+        {bulk.dMode!=="keep"&&<p className="tiny">{bulk.dMode==="shift"?"夕方〜翌朝の記録をまとめて別の利用日へ移すときは「ずらす」が便利です（夕方と翌朝の関係はそのまま）。":"時刻はそのままで、日付だけを変えます。"}12時より前の記録は前日の利用日として表示されます。</p>}</div>
       <div className="bulk-sec"><label className="chk"><input type="checkbox" checked={bulk.tOn} onChange={e=>setB("tOn",e.target.checked)}/><b>⏰ 時刻をそろえて変える</b></label>
         {bulk.tOn&&<div className="chk-grid" style={{gridTemplateColumns:"repeat(2,1fr)"}}><label className="field"><span>時</span><select value={bulk.h} onChange={e=>setB("h",+e.target.value)}>{EHH.map(h=><option key={h} value={h}>{h}時</option>)}</select></label><label className="field"><span>分</span><select value={bulk.mi} onChange={e=>setB("mi",+e.target.value)}>{Array.from({length:60},(_,i)=>i).map(m=><option key={m} value={m}>{String(m).padStart(2,"0")}分</option>)}</select></label></div>}
-        {bulk.tOn&&<p className="tiny">日付はそれぞれの記録のまま、時刻だけを変えます。</p>}</div>
+        {bulk.tOn&&<p className="tiny">{bulk.dMode==="keep"?"日付はそれぞれの記録のまま、時刻だけを変えます。":"上の日付の変更と一緒に、時刻もそろえます。"}</p>}</div>
       {bulkRecs().some(r=>/^📷 写真/.test(String(r.item||"")))&&<div className="bulk-sec"><b>📷 写真の用途</b><select value={bulk.cat} onChange={e=>setB("cat",e.target.value)} style={{marginLeft:8}}><option value="">変えない</option>{PHOTO_CATS.map(c=><option key={c} value={c}>{c}</option>)}</select></div>}
       <div className="bulk-sec"><b>✏️ 内容</b><div className="chk-row">{[["keep","変えない"],["add","後ろに書き足す"],["set","置き換える"]].map(([v,l])=><label key={v} className="chk"><input type="radio" name="bulktx" checked={bulk.txMode===v} onChange={()=>setB("txMode",v)}/>{l}</label>)}</div>
         {bulk.txMode!=="keep"&&<textarea rows={2} value={bulk.tx} onChange={e=>setB("tx",e.target.value)} placeholder={bulk.txMode==="add"?"例：（オセロ大会）":"例：みんなでクリスマスの飾り付けをした"} style={{width:"100%",boxSizing:"border-box"}}/>}</div>
@@ -2976,7 +2986,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.207〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.208〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
