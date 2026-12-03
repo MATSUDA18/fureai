@@ -702,6 +702,19 @@
 .ph-src{display:flex;gap:6px;margin-bottom:8px;}
 .ph-src button{flex:1;padding:10px 4px;border:1.5px solid #E8C3CF;background:#fff;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
 .ph-src button.on{background:#C9788F;border-color:#C9788F;color:#fff;}
+.mt-wrap{margin:10px 0;border:1.5px solid #E7C9A6;border-radius:14px;background:#FFFAF3;padding:8px 10px;}
+.mt-wrap>summary{cursor:pointer;font-weight:800;color:#9A6A2E;font-size:14px;line-height:1.5;}
+.mt-wrap>summary b{color:#B25E77;font-weight:800;}
+.mt-box{border:1px solid #EAD7BE;border-radius:12px;background:#fff;margin:8px 0;overflow:hidden;}
+.mt-box.done{border-color:#BFE0C6;}
+.mt-head{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;flex-wrap:wrap;}
+.mt-u{font-weight:800;color:#4A3F45;}
+.mt-st{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;}
+.mt-st.none{background:#F3EEF0;color:#9A8A90;} .mt-st.draft{background:#FFF1D6;color:#A6812F;} .mt-st.done{background:#E6F4EA;color:#2E7D4F;}
+.mt-by{font-size:11px;color:#9A8A90;} .mt-tg{margin-left:auto;color:#B0895A;font-size:12px;}
+.mt-body{padding:0 10px 10px;} .mt-body textarea{width:100%;box-sizing:border-box;border:1px solid #EAD7BE;border-radius:10px;padding:8px;font-size:15px;line-height:1.6;resize:vertical;}
+.mt-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.mt-preview{padding:0 10px 10px;font-size:13px;color:#5A4E54;line-height:1.6;white-space:pre-wrap;max-height:4.8em;overflow:hidden;cursor:pointer;}
 .noai-box{margin:8px 0 10px;padding:10px 12px;border:1.5px solid #CFE3F2;border-radius:14px;background:#F6FAFE;}
 .noai-h{font-weight:800;color:#3D73A6;font-size:15px;margin-bottom:6px;}
 .noai-h span{font-weight:400;font-size:12px;color:#6A8BAA;}
@@ -1243,6 +1256,22 @@ function staffDetailLabel(data,ds){ const sh=((data&&data.shifts)||[]).filter(x=
 async function shareXlsx(buf,name,dl){ const type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"; try{ const file=new File([buf],name,{type}); if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:name}); return "shared"; } }catch(e){ if(e&&e.name==="AbortError") return "cancel"; } if(dl) dl(new Blob([buf],{type}),name); return "download"; }
 /* ver.210: AI（Claude API）のエラーを日本語で分かりやすく */
 function aiErrJa(m){ const t=String(m||""); if(/credit balance is too low|billing|purchase credits/i.test(t)) return "AIの利用残高（クレジット）がなくなっています。管理者が Anthropic のコンソール（console.anthropic.com）の「Plans & Billing」でクレジットを追加すると、また使えるようになります。（アプリの不具合ではありません）"; if(/invalid x-api-key|authentication|api[_ -]?key/i.test(t)) return "AIのAPIキーが正しくないか、無効になっています。AI相談タブの「AIの設定」でキーを確認してください。"; if(/rate limit|too many requests/i.test(t)) return "AIへの問い合わせが混み合っています。1〜2分おいてから、もう一度お試しください。"; if(/overloaded|529/i.test(t)) return "AIのサーバーが混み合っています。しばらくしてから、もう一度お試しください。"; if(/model/i.test(t)&&/not.?found|does not exist/i.test(t)) return "AIのモデル設定が古くなっています。松田さんに連絡してください。（"+t+"）"; return t||"AIでエラーが出ました"; }
+/* ver.214: 【利用のご様子のまとめ】（利用日×利用者）。記録ページで職員が書き、日誌まとめ・Excel出力（試しのフォーム／いつものひな形）で使う */
+function matomeOf(data,date,user){ return (((data&&data.matome)||{})[date]||{})[normName(user)]||null; }
+function matomePatch(data,date,user,obj){ const mt=Object.assign({},(data&&data.matome)||{}); const day=Object.assign({},mt[date]||{}); const k=normName(user); if(obj&&String(obj.text||"").trim()) day[k]=obj; else delete day[k]; if(Object.keys(day).length) mt[date]=day; else delete mt[date]; return {matome:mt}; }
+function MatomeBox({data,persist,me,date,user}){
+  const cur=matomeOf(data,date,user); const [txt,setTxt]=useState(cur?cur.text:""); const dirty=useRef(false); const [open,setOpen]=useState(!cur||cur.status!=="done");
+  useEffect(()=>{ if(!dirty.current) setTxt(cur?cur.text:""); },[cur&&cur.at,date,user]);
+  const save=(status)=>{ const t=String(txt||"").trim(); dirty.current=false; if(!t&&!cur) return; persist(Object.assign({},data,matomePatch(data,date,user,t?{text:t,status:status||(cur&&cur.status)||"draft",by:me.name,at:new Date().toISOString()}:null))); if(status==="done") setOpen(false); };
+  const st=cur?cur.status:""; const n=String(txt||"").length;
+  return <div className={"mt-box"+(st==="done"?" done":"")}>
+    <div className="mt-head" onClick={()=>setOpen(o=>!o)}><span className="mt-u">{user}</span><span className={"mt-st "+(st||"none")}>{st==="done"?"✅ 完成":st==="draft"?"✏️ 途中":"未記入"}</span>{cur&&<span className="mt-by">{String(cur.by||"").split(/[\s　]/)[0]}・{new Date(cur.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span>}<span className="mt-tg">{open?"▲":"▼"}</span></div>
+    {open?<div className="mt-body">
+      <textarea rows={5} value={txt} placeholder="例：来所後すぐにお部屋を選ばれ、水筒・お弁当箱洗いやベッドメイクをご自身で済まされました。…" onChange={e=>{ dirty.current=true; setTxt(e.target.value); }} onBlur={()=>{ if(dirty.current) save(); }}/>
+      <div className="mt-foot"><span className="tiny" style={{color:n>220?"#C0392B":"#9A8A90"}}>{n}字（目安 約220字まで）</span><div style={{display:"flex",gap:6,marginLeft:"auto"}}><Btn kind="ghost2" onClick={()=>save("draft")}>💾 途中で保存</Btn><Btn onClick={()=>{ if(!String(txt||"").trim()){ alert("まだ何も書かれていません"); return; } save("done"); }}>✅ 完成にする</Btn></div></div>
+    </div>:(cur&&<div className="mt-preview" onClick={()=>setOpen(true)}>{cur.text}</div>)}
+  </div>;
+}
 /* ver.209: 次回利用予定日（利用日×利用者）。記録ページと日誌まとめで共通 */
 function nextVisitOf(data,date,user){ return (((data&&data.nextVisit)||{})[date]||{})[normName(user)]||""; }
 function nextVisitPatch(data,date,user,val){ const nv=Object.assign({},(data&&data.nextVisit)||{}); const day=Object.assign({},nv[date]||{}); const k=normName(user); if(val) day[k]=val; else delete day[k]; if(Object.keys(day).length) nv[date]=day; else delete nv[date]; return {nextVisit:nv}; }
@@ -1442,7 +1471,7 @@ function Nisshi({me,data,persist}){
   const _mealRec=(which)=>{ for(let i=recs.length-1;i>=0;i--){ if(recs[i].meal===which) return recs[i]; } return null; };
   const _dnR=_mealRec("晩"); const _brR=_mealRec("朝");
   const _lv=(r,k)=>(r&&r[k]!=null)?r[k]:"";
-  const buildInitial=(obj)=>Object.assign({name:user,period:fmtDate(date)+" 16:00 〜 翌朝",writer:(nightStaffOf(data,date).join("・")||me.name),v1:_V1,v2:_V2,vitals1:_vtext(_V1),vitals2:_vtext(_V2),urine:_findT(/排\s*尿/),stool:_findT(/排\s*便/),medication:"",staff:(shiftStaffLabel(data,date)||[nplan.s1,nplan.s2].filter(Boolean).join("・")),program:progText,dinnerMenu:menuSourceOf(data,date,"d"),dinnerAmount:"",dinnerMainLeft:_lv(_dnR,"mainLeft"),dinnerSideLeft:_lv(_dnR,"sideLeft"),breakfastMenu:menuSourceOf(data,date,"b"),breakfastAmount:"",breakfastMainLeft:_lv(_brR,"mainLeft"),breakfastSideLeft:_lv(_brR,"sideLeft"),appearance:"",special:"",nextRequest:"",nextVisitDate:""}, obj||{}, {name:user,period:fmtDate(date)+" 16:00 〜 翌朝"}, (()=>{ const nv=nextVisitOf(data,date,user); return nv?{nextVisitDate:nv}:{}; })());
+  const buildInitial=(obj)=>Object.assign({name:user,period:fmtDate(date)+" 16:00 〜 翌朝",writer:(nightStaffOf(data,date).join("・")||me.name),v1:_V1,v2:_V2,vitals1:_vtext(_V1),vitals2:_vtext(_V2),urine:_findT(/排\s*尿/),stool:_findT(/排\s*便/),medication:"",staff:(shiftStaffLabel(data,date)||[nplan.s1,nplan.s2].filter(Boolean).join("・")),program:progText,dinnerMenu:menuSourceOf(data,date,"d"),dinnerAmount:"",dinnerMainLeft:_lv(_dnR,"mainLeft"),dinnerSideLeft:_lv(_dnR,"sideLeft"),breakfastMenu:menuSourceOf(data,date,"b"),breakfastAmount:"",breakfastMainLeft:_lv(_brR,"mainLeft"),breakfastSideLeft:_lv(_brR,"sideLeft"),appearance:"",special:"",nextRequest:"",nextVisitDate:""}, obj||{}, {name:user,period:fmtDate(date)+" 16:00 〜 翌朝"}, (()=>{ const nv=nextVisitOf(data,date,user); return nv?{nextVisitDate:nv}:{}; })(), (()=>{ const mt=matomeOf(data,date,user); return (mt&&mt.text&&!(obj&&obj.__aiAppearance))?{appearance:mt.text}:{}; })());
   const emptyForm=()=>{ setErr(""); setF(buildInitial({program:progText})); };
   const markKw=(ff)=> ff.status==="submitted"?("#SUB:"+(ff.submittedBy||"")+"#"):ff.status==="reviewed"?("#REV:"+(ff.reviewedBy||"")+"#"):"";
   const persistNs=async(st,extra,msg)=>{ if(!f)return; if(!SB_ON){flash2("共有DBが必要です");return;} try{ const status=st||f.status||"draft"; const ff=Object.assign({},f,{status,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b")},extra||{}); const id="ns_"+(ff.name||"user")+"_"+date; const kw=[ff.name,ff.appearance,ff.special,ff.program,ff.staff,ff.dinnerMenu,ff.breakfastMenu,ff.vitals1,markKw(ff),(ff.styleRef?"#STYLEREF#":"")].filter(Boolean).join(" "); await nsSave({id,user_name:ff.name||"",biz_date:date,sex:(resSex[ff.name]||""),keywords:kw,data:ff,created:new Date().toISOString()}); setF(ff); flash2(msg||"保存しました"); }catch(e){ setErr("保存に失敗（nisshi表の設定をご確認ください）"); } };
@@ -1496,6 +1525,7 @@ function Nisshi({me,data,persist}){
       obj.program=progText;
       obj.dinnerAmount=""; obj.breakfastAmount=""; // 量は0〜10の残量で記録するため未使用
       obj.nextRequest=""; // 次回へのお願いはAIで自動入力しない（手入力＋共通連絡を使用）
+      { const mt=matomeOf(data,date,user); if(mt&&mt.text&&obj.appearance&&!confirm("記録ページで書かれた【利用のご様子のまとめ】があります（"+(mt.status==="done"?"完成":"途中")+"）。\nAIが作った文に置き換えますか？\n（「キャンセル」で記録ページの文をそのまま使います）")){ delete obj.appearance; } else if(obj.appearance){ obj.__aiAppearance=true; if(persist) persist(Object.assign({},data,matomePatch(data,date,user,{text:String(obj.appearance),status:"draft",by:"AI下書き（"+me.name+"）",at:new Date().toISOString()}))); } }
       setF(buildInitial(obj));
     }catch(e){ setErr("接続に失敗しました。通信状況をご確認ください。"); }
     setLoading(false);
@@ -1535,6 +1565,7 @@ function Nisshi({me,data,persist}){
     const lite=noAiForm==="lite"; const names=recItemNamesOf(data).filter(n=>n!=="様子・特記"&&n!=="メニュー").concat(["血糖値"]);
     const program=lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():stripMenuLines(stripPhotoLines(progText));
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
+    const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
     return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:null,dinnerPhoto:null,breakfastPhoto:null}); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
@@ -1763,7 +1794,8 @@ function Nisshi({me,data,persist}){
       <div className="nf"><label>朝食メニュー</label><input value={menuShown("b")} onChange={e=>{ const v=e.target.value; setMenuEd(p=>Object.assign({},p,{b:v})); }} onBlur={()=>commitMenu("b")}/></div>
       <div className="nf2"><div className="nf"><label>朝食 主食の残量</label><select value={f.breakfastMainLeft==null?"":f.breakfastMainLeft} onChange={e=>setField("breakfastMainLeft",e.target.value)}><option value="">—（未記入）</option>{[0,1,2,3,4,5,6,7,8,9,10].map(n=><option key={n} value={n}>{n===0?"完食":n+"割残し"}</option>)}</select></div>
         <div className="nf"><label>朝食 副食の残量</label><select value={f.breakfastSideLeft==null?"":f.breakfastSideLeft} onChange={e=>setField("breakfastSideLeft",e.target.value)}><option value="">—（未記入）</option>{[0,1,2,3,4,5,6,7,8,9,10].map(n=><option key={n} value={n}>{n===0?"完食":n+"割残し"}</option>)}</select></div></div>
-      <div className="nf"><label>【利用のご様子】</label><textarea rows={10} value={f.appearance} onChange={e=>setField("appearance",e.target.value)}/>
+      <div className="nf"><label>【利用のご様子】{(()=>{ const mt=matomeOf(data,date,user); return <span className={"mt-st "+((mt&&mt.status)||"none")} style={{marginLeft:8}}>{mt&&mt.status==="done"?"✅ 完成":mt?"✏️ 途中":"未記入"}</span>; })()}</label><textarea rows={10} value={f.appearance} onChange={e=>setField("appearance",e.target.value)} onBlur={e=>{ const t=String(e.target.value||"").trim(); const mt=matomeOf(data,date,user); if(t!==String((mt&&mt.text)||"").trim()&&persist) persist(Object.assign({},data,matomePatch(data,date,user,t?{text:t,status:(mt&&mt.status)||"draft",by:me.name,at:new Date().toISOString()}:null))); }}/>
+        <div className="tiny" style={{marginTop:2}}>記録ページの「📝 利用のご様子のまとめ」と同じ内容です。どちらで直しても反映されます。{(()=>{ const mt=matomeOf(data,date,user); return mt&&mt.status!=="done"?<button className="link-btn" style={{marginLeft:6}} onClick={()=>persist(Object.assign({},data,matomePatch(data,date,user,Object.assign({},mt,{text:String(f.appearance||mt.text),status:"done",by:me.name,at:new Date().toISOString()}))))}>✅ 完成にする</button>:null; })()}</div>
         {f.appearance&&<div className="n-actions no-print" style={{marginTop:4}}>
           <Btn kind="ghost2" onClick={()=>adjustAppearance("detail")}>✍ もっと具体的に</Btn>
           <Btn kind="ghost2" onClick={()=>adjustAppearance("soft")}>🍃 もっと控えめに</Btn>
@@ -2660,6 +2692,11 @@ function Records({me,data,persist,reload}){
         {isMealRec(r)&&<button className="mini-key" title="LINEなどに送る" onClick={()=>openMealShare(r)}>📤</button>}<button className="mini-key" onClick={()=>openEditRec(r)}>✏️</button><button className="mini-del" onClick={()=>delRec(r.id)}>🗑</button></span></div>; })();
         const rowSel=(!r.__msg&&selMode)?<label key={r.id} className={"bulk-pick"+(selIds.indexOf(r.id)>=0?" on":"")}><input type="checkbox" checked={selIds.indexOf(r.id)>=0} onChange={()=>togSel(r.id)}/>{row}</label>:row;
         return grp&&!selMode?<React.Fragment key={"g_"+r.id}><button className="bulk-grp" onClick={()=>openBulk(grp)}>📝 {hm(r.ts)} の{grp.length}件をまとめて編集</button>{rowSel}</React.Fragment>:rowSel; }); })()}</div>
+      {(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)).length>0&&<details className="mt-wrap" open><summary>📝 最後の業務：ご家族に送る利用日誌の【利用のご様子のまとめ】を記入してください <b>{(()=>{ const us=(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)); const d=us.filter(u=>{ const m=matomeOf(data,effDate,u); return m&&m.status==="done"; }).length; return "（完成 "+d+"／"+us.length+"）"; })()}</b></summary>
+        <p className="tiny" style={{margin:"6px 0"}}>業務の途中で少しずつ書いて「途中で保存」できます。書き終えたら「✅ 完成にする」を押してください。ここに書いた内容が、日誌まとめ・Excel出力の【利用のご様子まとめ】に入ります。</p>
+        {(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)).map(u=><MatomeBox key={effDate+"_"+u} data={data} persist={persist} me={me} date={effDate} user={u}/>)}
+      </details>}
+
     </>}
     <input ref={fileRef} data-cam="1" type="file" accept="image/*" onChange={onFile} style={{display:"none"}}/>
     <input ref={albumRef} type="file" accept="image/*" multiple onChange={onFile} style={{display:"none"}}/>
@@ -3063,7 +3100,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.213〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.214〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
