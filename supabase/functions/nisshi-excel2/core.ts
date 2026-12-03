@@ -94,7 +94,7 @@ export function colNum(s: string): number { let n = 0; for (const ch of s) n = n
 export const MK = /\{\{([^{}|]+?)(?:\|([^{}]*))?\}\}/g;
 export const KNOWN_MARKERS = ["利用者名", "利用日時", "測定時間1", "体温1", "血圧1", "脈拍1", "測定時間2", "体温2", "血圧2", "脈拍2", "排尿", "排便", "投薬", "担当職員", "他利用者",
   "活動16", "活動17", "活動18", "活動19", "活動20", "活動21", "活動22", "活動23", "活動0", "活動1", "活動2", "活動3", "活動4", "活動5", "活動6", "活動7", "活動8", "活動9",
-  "活動記録", "夕食メニュー", "朝食メニュー", "夕食写真", "朝食写真", "ご様子", "次回利用予定日", "次回へのお願い", "写真", "記録者", "日付"];
+  "活動記録", "活動帯1", "活動帯2", "活動帯3", "活動帯4", "夕食メニュー", "朝食メニュー", "夕食写真", "朝食写真", "ご様子", "次回利用予定日", "次回へのお願い", "写真", "記録者", "日付"];
 const DIV_NARROW = 1.75, DIV_WIDE = 1.9, DIV_MATOME = 1.9, LH = 1.9;
 const LH_BLOCK = 1.8; // 1つにまとめた活動記録の欄は行数が多いので、游ゴシックの実際の行間（約1.7倍）に近い値で見積もる
 type Rng = { r1: number; c1: number; r2: number; c2: number };
@@ -185,10 +185,17 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const imgJobs: { g: Rng; data: string; kind: "full" | "right" | "belowLabel"; w?: number }[] = [];
   let matome: { g: Rng; cell: any } | null = null;
   const blockMode = names.has("活動記録"); let block: { g: Rng; cell: any } | null = null;
+  // 試しのフォーム：活動記録を時間帯（夕方・夜・深夜・朝）の欄に分けて、1行1件で縦に並べる
+  const bandJobs: { g: Rng; cell: any; idx: number; text: string }[] = [];
+  const bandOf = (h: number) => (h >= 12 && h <= 18) ? 1 : (h >= 19 && h <= 23) ? 2 : (h >= 0 && h <= 5) ? 3 : 4;
+  const bandLines: Record<number, string[]> = {};
+  if (marks.some((m) => /^活動帯\d$/.test(m.name))) programEntries(f.program).forEach((e) => { const m = e.line.match(/^(\d{1,2})[:：](\d{2})\s*([\s\S]*)$/); const b = bandOf(parseInt(e.h, 10)); (bandLines[b] = bandLines[b] || []).push(m ? (parseInt(m[1], 10) + ":" + m[2] + " " + m[3].trim()) : e.line); });
   const titleJobs: { r: number; cell: any; titleW: number; titleStr: string; base: number }[] = [];
   for (const it of cells.values()) {
     const cell = ws.getCell(it.r, it.c); const first = it.names[0].name; const only = it.names.length === 1 && it.raw.trim() === it.raw.match(/\{\{[^{}]*\}\}/)![0];
     if (first === "活動記録" && only) { block = { g: rngOf(it.r, it.c), cell }; continue; }
+    const bm = first.match(/^活動帯(\d)$/);
+    if (bm && only) { const g = rngOf(it.r, it.c); const idx = parseInt(bm[1], 10); bandJobs.push({ g, cell, idx, text: (bandLines[idx] || []).join("\n") }); for (let r = g.r1; r <= g.r2; r++) tH(r); continue; }
     const act = first.match(/^活動(\d{1,2})$/);
     if (act && only && blockMode) {
       // 時間・見出しの列だけ埋める（内容は {{活動記録}} の欄にまとめて入れる）
@@ -265,6 +272,12 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
         if (need > box) { const add = (need - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
       }
     }
+    if (bandJobs.length) {
+      const g0 = bandJobs[0].g; const rows: number[] = []; for (let r = g0.r1; r <= g0.r2; r++) rows.push(r);
+      const box = rows.reduce((s, r) => s + (H[r] || tH(r)), 0);
+      const need = Math.max(0, ...bandJobs.map((j) => j.text ? wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * aFs * LH_BLOCK + 8 : 0));
+      if (need > box) { const add = (need - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
+    }
     const menuFs: number[] = [];
     for (const mj of menuJobs) {
       const rows: number[] = []; for (let r = mj.g.r1; r <= mj.g.r2; r++) rows.push(r);
@@ -297,7 +310,13 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     const cut = Math.min(L.total - budget, box - Math.max(need, 2 * L.mFs * LH + 8));
     if (cut > 0) { rows.forEach((r) => { const h = L.H[r] ?? tH(r); L.H[r] = Math.max(8, h - cut * h / box); }); L.total -= cut; }
   }
+  // 試しのフォーム：下に余った分は、ご様子まとめの欄を縦に広げてA4いっぱいにする（手書きでも書けるように）
+  if (bandJobs.length && matome && L.total < budget - 8) {
+    const g = matome.g; const rows: number[] = []; for (let r = g.r1; r <= g.r2; r++) rows.push(r);
+    const add = (budget - 8 - L.total) / rows.length; rows.forEach((r) => { L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + add); }); L.total = budget - 8;
+  }
   Object.keys(L.H).forEach((k) => { const r = Number(k); ws.getRow(r).height = Math.min(240, Math.round(L.H[r] * 10) / 10); });
+  for (const j of bandJobs) { const c = j.cell; c.value = j.text || null; const bf = c.font || {}; c.font = Object.assign({}, bf, { name: bf.name || "游ゴシック", size: aFs }); c.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; }
   for (const j of actJobs) { j.cell.value = j.titleStr || null; if (j.lines.length) j.dCell.value = j.content || null; const df = j.dCell.font || {}; if (j.content) j.dCell.font = Object.assign({}, df, { name: df.name || "游ゴシック", size: aFs }); if (j.titleStr) { const bf = j.cell.font || {}; j.cell.font = { name: bf.name || "游ゴシック", size: aFs, bold: bf.bold, italic: bf.italic, underline: bf.underline, color: bf.color }; } }
   if (blockMode) {
     for (const t of titleJobs) if (t.titleStr) { const bf = t.cell.font || {}; t.cell.font = { name: bf.name || "游ゴシック", size: aFs, bold: bf.bold, italic: bf.italic, underline: bf.underline, color: bf.color }; }

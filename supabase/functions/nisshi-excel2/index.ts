@@ -90,7 +90,8 @@ serve(async (req) => {
     }
     // ===== render =====
     let path = ACTIVE; if (f.templatePath) { const p = String(f.templatePath); if (!p.startsWith(VER + "/")) return json({ error: "path" }, 400); path = p; }
-    const tb = await dl(path); if (!tb) return json({ legacy: true }, 409);
+    // 試しのフォーム（AIを使わない出力）は、アプリがひな形を一緒に送る（使用中のひな形は変えない）
+    const tb = (f.form === "lite" && f.templateB64) ? b64ToBytes(String(f.templateB64)) : await dl(path); if (!tb) return json({ legacy: true }, 409);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(tb); const ws = wb.worksheets[0];
     const imgs = { day: await resolveImg(f.dayPhoto), dinner: await resolveImg(f.dinnerPhoto), breakfast: await resolveImg(f.breakfastPhoto) };
     fillMarked(wb, ws, f, imgs);
