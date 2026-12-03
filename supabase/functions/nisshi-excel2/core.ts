@@ -94,7 +94,7 @@ export function colNum(s: string): number { let n = 0; for (const ch of s) n = n
 export const MK = /\{\{([^{}|]+?)(?:\|([^{}]*))?\}\}/g;
 export const KNOWN_MARKERS = ["利用者名", "利用日時", "測定時間1", "体温1", "血圧1", "脈拍1", "測定時間2", "体温2", "血圧2", "脈拍2", "排尿", "排便", "投薬", "担当職員", "他利用者",
   "活動16", "活動17", "活動18", "活動19", "活動20", "活動21", "活動22", "活動23", "活動0", "活動1", "活動2", "活動3", "活動4", "活動5", "活動6", "活動7", "活動8", "活動9",
-  "活動記録", "活動帯1", "活動帯2", "活動帯3", "活動帯4", "夕食メニュー", "朝食メニュー", "夕食写真", "朝食写真", "ご様子", "次回利用予定日", "次回へのお願い", "写真", "記録者", "日付"];
+  "活動記録", "活動帯1", "活動帯2", "活動帯3", "活動帯4", "帯見出し1", "帯見出し2", "帯見出し3", "帯見出し4", "夕食メニュー", "朝食メニュー", "夕食写真", "朝食写真", "ご様子", "次回利用予定日", "次回へのお願い", "写真", "記録者", "日付"];
 const DIV_NARROW = 1.75, DIV_WIDE = 1.9, DIV_MATOME = 1.9, LH = 1.9;
 const LH_BLOCK = 1.8; // 1つにまとめた活動記録の欄は行数が多いので、游ゴシックの実際の行間（約1.7倍）に近い値で見積もる
 type Rng = { r1: number; c1: number; r2: number; c2: number };
@@ -187,15 +187,17 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const blockMode = names.has("活動記録"); let block: { g: Rng; cell: any } | null = null;
   // 試しのフォーム：活動記録を時間帯（夕方・夜・深夜・朝）の欄に分けて、1行1件で縦に並べる
   const bandJobs: { g: Rng; cell: any; idx: number; text: string }[] = [];
-  const bandOf = (h: number) => (h >= 12 && h <= 18) ? 1 : (h >= 19 && h <= 23) ? 2 : (h >= 0 && h <= 5) ? 3 : 4;
-  const bandLines: Record<number, string[]> = {};
-  if (marks.some((m) => /^活動帯\d$/.test(m.name))) programEntries(f.program).forEach((e) => { const m = e.line.match(/^(\d{1,2})[:：](\d{2})\s*([\s\S]*)$/); const b = bandOf(parseInt(e.h, 10)); (bandLines[b] = bandLines[b] || []).push(m ? (parseInt(m[1], 10) + ":" + m[2] + " " + m[3].trim()) : e.line); });
+  const bandHdr: { idx: number; cell: any }[] = [];
+  // 記録を時刻順のまま、4つの欄の長さがそろうように分ける（見出しはその欄の最初〜最後の時刻）
+  const bandAll: string[] = marks.some((m) => /^活動帯\d$/.test(m.name)) ? programEntries(f.program).map((e) => { const m = e.line.match(/^(\d{1,2})[:：](\d{2})\s*([\s\S]*)$/); return m ? (parseInt(m[1], 10) + ":" + m[2] + " " + m[3].trim()) : e.line; }) : [];
   const titleJobs: { r: number; cell: any; titleW: number; titleStr: string; base: number }[] = [];
   for (const it of cells.values()) {
     const cell = ws.getCell(it.r, it.c); const first = it.names[0].name; const only = it.names.length === 1 && it.raw.trim() === it.raw.match(/\{\{[^{}]*\}\}/)![0];
     if (first === "活動記録" && only) { block = { g: rngOf(it.r, it.c), cell }; continue; }
     const bm = first.match(/^活動帯(\d)$/);
-    if (bm && only) { const g = rngOf(it.r, it.c); const idx = parseInt(bm[1], 10); bandJobs.push({ g, cell, idx, text: (bandLines[idx] || []).join("\n") }); for (let r = g.r1; r <= g.r2; r++) tH(r); continue; }
+    if (bm && only) { const g = rngOf(it.r, it.c); const idx = parseInt(bm[1], 10); bandJobs.push({ g, cell, idx, text: "" }); for (let r = g.r1; r <= g.r2; r++) tH(r); continue; }
+    const bh = first.match(/^帯見出し(\d)$/);
+    if (bh && only) { bandHdr.push({ idx: parseInt(bh[1], 10), cell }); continue; }
     const act = first.match(/^活動(\d{1,2})$/);
     if (act && only && blockMode) {
       // 時間・見出しの列だけ埋める（内容は {{活動記録}} の欄にまとめて入れる）
@@ -244,6 +246,18 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     }
     const out = it.raw.replace(MK, (m0: string, n: string, d?: string) => { const v = V[n.trim()]; return (v != null && String(v).trim() !== "") ? String(v) : (d ?? ""); });
     cell.value = out;
+  }
+  if (bandJobs.length) {
+    bandJobs.sort((a, b) => a.idx - b.idx); const K = bandJobs.length; const n = bandAll.length;
+    const bw = Math.min(...bandJobs.map((j) => widthOf(j.g))); const wt = bandAll.map((t) => wrapLines(t, bw, Math.max(refFs || 0, 12), DIV_WIDE));
+    // 欄ごとの行数の最大がいちばん小さくなる分け方（時刻の順番は変えない）
+    const pre = [0]; wt.forEach((w) => pre.push(pre[pre.length - 1] + w)); const sum = (a: number, b: number) => pre[b] - pre[a];
+    const INF = 1e9; const dp: number[][] = []; const cut: number[][] = [];
+    for (let k = 0; k <= K; k++) { dp.push(new Array(n + 1).fill(INF)); cut.push(new Array(n + 1).fill(0)); }
+    dp[0][0] = 0; for (let k = 1; k <= K; k++) for (let i = 0; i <= n; i++) for (let j = 0; j <= i; j++) { if (dp[k - 1][j] >= INF) continue; const v = Math.max(dp[k - 1][j], sum(j, i)); if (v < dp[k][i]) { dp[k][i] = v; cut[k][i] = j; } }
+    const parts: [number, number][] = []; let i = n; for (let k = K; k >= 1; k--) { const j = cut[k][i]; parts.unshift([j, i]); i = j; }
+    const tm = (t: string) => { const m = t.match(/^(\d{1,2}:\d{2})/); return m ? m[1] : ""; };
+    bandJobs.forEach((j, x) => { const [a, b] = parts[x] || [0, 0]; const ls = bandAll.slice(a, b); j.text = ls.join("\n"); const h = bandHdr.find((y) => y.idx === j.idx); if (h) { const t1 = ls.length ? tm(ls[0]) : "", t2 = ls.length ? tm(ls[ls.length - 1]) : ""; h.cell.value = ls.length ? (t1 + (t2 && t2 !== t1 ? "〜" + t2 : "")) : null; } });
   }
   // ===== 高さの調整：A4の幅いっぱいで1ページに収まるよう、まず文字を少し小さくしてから行を広げる =====
   if (matome) { const mc = matome.cell; mc.value = appear || null; if (appear) { const aa = mc.alignment || {}; mc.alignment = { wrapText: true, vertical: "top", horizontal: aa.horizontal || "left" }; } for (let r = matome.g.r1; r <= matome.g.r2; r++) tH(r); }
