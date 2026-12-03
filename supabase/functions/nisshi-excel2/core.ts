@@ -171,7 +171,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   };
   const names = new Set(marks.map((m) => m.name));
   // いちばん小さい文字の大きさ＝バイタル記録の欄の文字の大きさ（これより小さくしない）
-  const refMark = marks.find((m) => m.name === "体温1") || marks.find((m) => m.name === "測定時間1") || marks.find((m) => m.name === "血圧1");
+  const refMark = marks.find((m) => m.name === "活動帯1") || marks.find((m) => m.name === "体温1") || marks.find((m) => m.name === "測定時間1") || marks.find((m) => m.name === "血圧1");
   const refFs = (refMark && ws.getCell(refMark.r, refMark.c).font && ws.getCell(refMark.r, refMark.c).font.size) || 0;
   const nameMark = marks.find((m) => m.name === "利用者名");
   const cells = new Map<string, { r: number; c: number; raw: string; names: { name: string; def: string }[] }>();
@@ -266,7 +266,9 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const actBase = Math.max(refFs || 0, blockMode ? blockBase : (actJobs.length ? Math.max(...actJobs.map((j) => j.base)) : 12));
   const mtBase = Math.max(refFs || 0, matome && matome.cell.font && matome.cell.font.size ? matome.cell.font.size : 14);
   const floorFs = refFs || 9;
-  const { budget, pr } = pageBudget(ws, colW);
+  const pb = pageBudget(ws, colW); const pr = pb.pr;
+  // 試しのフォームは、実際のExcelで2ページ目にはみ出さないよう少し余裕をとる
+  const budget = bandJobs.length ? pb.budget * 0.92 : pb.budget;
   const layout = (aFs: number, mMin: number, level = 0) => {
     const H: Record<number, number> = {};
     for (const j of actJobs) {
@@ -325,9 +327,14 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     if (cut > 0) { rows.forEach((r) => { const h = L.H[r] ?? tH(r); L.H[r] = Math.max(8, h - cut * h / box); }); L.total -= cut; }
   }
   // 試しのフォーム：下に余った分は、ご様子まとめの欄を縦に広げてA4いっぱいにする（手書きでも書けるように）
-  if (bandJobs.length && matome && L.total < budget - 8) {
+  // ご様子の欄は空き全体の2/3まで、残りは上の行（利用日時・バイタル・排泄・投薬・担当職員・他利用者）の高さに回す
+  if (bandJobs.length && matome && L.total < budget - 4) {
     const g = matome.g; const rows: number[] = []; for (let r = g.r1; r <= g.r2; r++) rows.push(r);
-    const add = (budget - 8 - L.total) / rows.length; rows.forEach((r) => { L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + add); }); L.total = budget - 8;
+    const box = rows.reduce((s2, r) => s2 + (L.H[r] ?? tH(r)), 0); const avail = box + (budget - 4 - L.total);
+    const mt = Math.max(box, avail * 2 / 3); rows.forEach((r) => { L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + (mt - box) / rows.length); });
+    const hdrRows = [...new Set(marks.filter((m) => ["利用日時", "測定時間1", "測定時間2", "排尿", "排便", "投薬", "担当職員", "他利用者"].includes(m.name)).map((m) => m.r))];
+    const rest = avail - mt; if (rest > 0 && hdrRows.length) hdrRows.forEach((r) => { L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + rest / hdrRows.length); });
+    L.total = budget - 4;
   }
   Object.keys(L.H).forEach((k) => { const r = Number(k); ws.getRow(r).height = Math.min(240, Math.round(L.H[r] * 10) / 10); });
   for (const j of bandJobs) { const c = j.cell; c.value = j.text || null; const bf = c.font || {}; c.font = Object.assign({}, bf, { name: bf.name || "游ゴシック", size: aFs }); c.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; }
