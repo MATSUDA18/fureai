@@ -1358,7 +1358,8 @@ function Nisshi({me,data,persist}){
   const [planYear,setPlanYear]=useState(()=>{const n=new Date();return (n.getMonth()+1)>=4?n.getFullYear():n.getFullYear()-1;});
   const [planMsg,setPlanMsg]=useState("");
   const commonNotices=data.commonNotices||[];
-  const activeNotices=(ds)=>commonNotices.filter(n=>n&&n.from&&n.to&&n.from<=ds&&ds<=n.to).map(n=>n.text).filter(Boolean);
+  /* ver.216: 利用日（夕方）か帰宅日（翌朝）のどちらかが期間に入っていれば入れる */
+  const activeNotices=(ds)=>{ const p=String(ds||"").split("-").map(Number); const nx=p.length===3?(()=>{ const d=new Date(p[0],p[1]-1,p[2]+1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })():ds; return commonNotices.filter(n=>n&&n.from&&n.to&&n.from<=nx&&ds<=n.to).map(n=>n.text).filter(Boolean); };
   const [noteFrom,setNoteFrom]=useState(""); const [noteTo,setNoteTo]=useState(""); const [noteText,setNoteText]=useState("");
   const addCommonNotice=()=>{ if(!noteFrom||!noteTo||!String(noteText).trim()){ setPlanMsg("共通連絡：期間（開始・終了）と内容を入力してください。"); return; } const n={id:"cn_"+Date.now(),from:noteFrom,to:noteTo,text:String(noteText).trim()}; if(persist) persist(Object.assign({},data,{commonNotices:[...commonNotices,n]})); setNoteFrom("");setNoteTo("");setNoteText(""); setPlanMsg("共通連絡を追加しました。"); };
   const delCommonNotice=(id)=>{ if(persist) persist(Object.assign({},data,{commonNotices:commonNotices.filter(n=>n.id!==id)})); };
@@ -1766,7 +1767,7 @@ function Nisshi({me,data,persist}){
       {planMsg&&<p className="tiny" style={{color:"#B25E77"}}>{planMsg}</p>}
     </details>}
     {me.isAdmin&&<details className="tl-editpanel" style={{marginBottom:8}}><summary style={{cursor:"pointer",fontWeight:700,color:"#C9788F"}}>📢 共通連絡（期間指定でExcel出力に自動追加）</summary>
-      <p className="tiny" style={{marginTop:6}}>ここに登録した内容は、その期間に作成する<b>全員のExcel</b>の「次回へのお願い」欄に自動で入ります（例：「年末は12/28〜1/5まで休止となります」）。複数が重なる場合は両方入ります。</p>
+      <p className="tiny" style={{marginTop:6}}>ここに登録した内容は、その期間に作成する<b>全員のExcel</b>の「次回へのお願い」欄に自動で入ります（例：「年末は12/28〜1/5まで休止となります」）。複数が重なる場合は両方入ります。<br/>※ 利用日（夕方）か帰宅日（翌朝）のどちらかが期間に入っていれば入ります（例：開始日を12/5にすると、12/4〜5のお泊まり分の日誌にも入ります）。</p>
       {commonNotices.length>0&&<div style={{marginTop:6}}>{commonNotices.slice().sort((a,b)=>String(a.from).localeCompare(String(b.from))).map(n=>(<div key={n.id} className="plan-row"><span className="tiny">{n.from}〜{n.to}：{n.text}</span><button className="mini-del" onClick={()=>delCommonNotice(n.id)}>🗑</button></div>))}</div>}
       <div className="nf2" style={{marginTop:8}}><div className="nf"><label>開始日</label><input type="date" value={noteFrom} onChange={e=>setNoteFrom(e.target.value)}/></div><div className="nf"><label>終了日</label><input type="date" value={noteTo} onChange={e=>setNoteTo(e.target.value)}/></div></div>
       <div className="nf"><label>内容</label><textarea rows={2} value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder="例：年末は12月28日〜1月5日まではふれあいは休止となります"/></div>
@@ -3103,7 +3104,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.215〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.216〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
