@@ -714,6 +714,24 @@
 .mt-by{font-size:11px;color:#9A8A90;} .mt-tg{margin-left:auto;color:#B0895A;font-size:12px;}
 .mt-body{padding:0 10px 10px;} .mt-body textarea{width:100%;box-sizing:border-box;border:1px solid #EAD7BE;border-radius:10px;padding:8px;font-size:15px;line-height:1.6;resize:vertical;}
 .mt-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.mt-st.ref{background:#FFF4C9;color:#9A7A10;}
+.mt-done-txt{font-size:15px;line-height:1.7;color:#4A3F45;white-space:pre-wrap;background:#F7FBF8;border:1px solid #DCEFE1;border-radius:10px;padding:8px 10px;}
+.mt-split-btn{width:100%;margin:0 0 8px;padding:10px;border:1.5px dashed #D9B88E;background:#FFF8EE;color:#9A6A2E;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
+.mt-split{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:9000;background:#FFFAF3;display:flex;flex-direction:column;}
+.mt-split-h{flex:none;display:flex;align-items:center;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #EAD7BE;flex-wrap:wrap;}
+.mt-allu{display:flex;align-items:center;gap:3px;font-size:12px;color:#7A6A70;margin-left:auto;}
+.mt-split-x{border:1px solid #E0C9AC;background:#fff;border-radius:10px;padding:6px 10px;font-weight:800;color:#9A6A2E;cursor:pointer;}
+.mt-split-list{flex:1 1 auto;min-height:90px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 10px;}
+.mt-rec{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px dotted #EAD7BE;font-size:14px;line-height:1.5;}
+.mt-rec-t{flex:none;font-weight:800;color:#B25E77;min-width:40px;}
+.mt-rec-u{flex:none;font-size:11px;background:#F3EEF0;border-radius:6px;padding:1px 5px;color:#7A6A70;}
+.mt-rec-i{flex:1;white-space:pre-wrap;word-break:break-word;color:#4A3F45;}
+.mt-rec img{width:38px;height:38px;object-fit:cover;border-radius:6px;flex:none;}
+.mt-split-in{flex:none;background:#fff;border-top:2px solid #E7C9A6;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 12px rgba(150,110,60,.08);}
+.mt-split-in textarea{width:100%;box-sizing:border-box;border:1px solid #EAD7BE;border-radius:10px;padding:8px;font-size:15px;line-height:1.6;resize:none;height:30vh;max-height:240px;}
+.mt-split-lab{font-weight:800;color:#9A6A2E;font-size:13px;margin-bottom:4px;display:flex;gap:8px;align-items:center;}
+.mt-reflist{margin-top:10px;font-size:13px;} .mt-reflist>summary{cursor:pointer;font-weight:800;color:#9A7A10;}
+.mt-ref{border:1px solid #F0E2B0;background:#FFFCEF;border-radius:10px;padding:6px 8px;margin:6px 0;} .mt-ref-t{font-size:13px;line-height:1.6;white-space:pre-wrap;color:#4A3F45;}
 .mt-preview{padding:0 10px 10px;font-size:13px;color:#5A4E54;line-height:1.6;white-space:pre-wrap;max-height:4.8em;overflow:hidden;cursor:pointer;}
 .noai-box{margin:8px 0 10px;padding:10px 12px;border:1.5px solid #CFE3F2;border-radius:14px;background:#F6FAFE;}
 .noai-h{font-weight:800;color:#3D73A6;font-size:15px;margin-bottom:6px;}
@@ -1262,19 +1280,44 @@ function aiErrJa(m){ const t=String(m||""); if(/credit balance is too low|billin
 /* ver.214: 【利用のご様子のまとめ】（利用日×利用者）。記録ページで職員が書き、日誌まとめ・Excel出力（試しのフォーム／いつものひな形）で使う */
 function matomeOf(data,date,user){ return (((data&&data.matome)||{})[date]||{})[normName(user)]||null; }
 function matomePatch(data,date,user,obj){ const mt=Object.assign({},(data&&data.matome)||{}); const day=Object.assign({},mt[date]||{}); const k=normName(user); if(obj&&String(obj.text||"").trim()) day[k]=obj; else delete day[k]; if(Object.keys(day).length) mt[date]=day; else delete mt[date]; return {matome:mt}; }
-function MatomeBox({data,persist,me,date,user}){
+/* ver.217: まとめの「参考にする」（AIが復活したとき、文体・長さ・観点の手本にする） */
+function matomeRefKey(date,user){ return date+"|"+normName(user); }
+function matomeRefsOf(data){ return ((data&&data.matomeRefs)||[]).filter(x=>x&&x.key); }
+function matomeRefText(data,user,max){ const refs=matomeRefsOf(data).map(r=>{ const [d]=String(r.key).split("|"); const live=matomeOf(data,d,r.user); return Object.assign({},r,{text:(live&&live.text)||r.text||""}); }).filter(r=>String(r.text).trim()).sort((a,b)=>String(b.key).localeCompare(String(a.key)));
+  const mine=refs.filter(r=>normName(r.user)===normName(user)).slice(0,2); const others=refs.filter(r=>mine.indexOf(r)<0).slice(0,Math.max(0,(max||4)-mine.length)); const pick=mine.concat(others); if(!pick.length) return "";
+  return "\n\n【まとめの参考（職員が書いた、管理者が「参考にする」にした良いまとめ。文体・言い回し・長さ・観点をこれに寄せる。内容はコピーしない）】"+pick.map(r=>"\n・"+String(r.text).replace(/\s+/g," ").slice(0,400)).join(""); }
+function useVV(on){ const [vv,setVv]=useState(null); useEffect(()=>{ if(!on) return; const v=window.visualViewport; const f=()=>setVv(v?{h:v.height,t:v.offsetTop}:{h:window.innerHeight,t:0}); f(); if(v){ v.addEventListener("resize",f); v.addEventListener("scroll",f); } window.addEventListener("resize",f); return ()=>{ if(v){ v.removeEventListener("resize",f); v.removeEventListener("scroll",f); } window.removeEventListener("resize",f); }; },[on]); return vv; }
+function MatomeBox({data,persist,me,date,user,recs}){
   const cur=matomeOf(data,date,user); const [txt,setTxt]=useState(cur?cur.text:""); const dirty=useRef(false); const [open,setOpen]=useState(!cur||cur.status!=="done");
+  const [editing,setEditing]=useState(false); const [split,setSplit]=useState(false); const [allU,setAllU]=useState(false); const vv=useVV(split);
   useEffect(()=>{ if(!dirty.current) setTxt(cur?cur.text:""); },[cur&&cur.at,date,user]);
-  const save=(status)=>{ const t=String(txt||"").trim(); dirty.current=false; if(!t&&!cur) return; persist(Object.assign({},data,matomePatch(data,date,user,t?{text:t,status:status||(cur&&cur.status)||"draft",by:me.name,at:new Date().toISOString()}:null))); if(status==="done") setOpen(false); };
-  const st=cur?cur.status:""; const n=String(txt||"").length;
+  const st=cur?cur.status:""; const n=String(txt||"").length; const locked=st==="done"&&!editing;
+  const save=(status)=>{ const t=String(txt||"").trim(); dirty.current=false; if(!t&&!cur) return; const stt=status||(cur&&cur.status)||"draft"; persist(Object.assign({},data,matomePatch(data,date,user,t?Object.assign({},cur||{},{text:t,status:stt,by:me.name,at:new Date().toISOString()},stt==="done"?{doneBy:me.name}:{}):null))); if(status) setEditing(false); if(status==="done"){ setSplit(false); } };
+  const rk=matomeRefKey(date,user); const isRef=matomeRefsOf(data).some(r=>r.key===rk);
+  const togRef=()=>{ const list=matomeRefsOf(data); const next=isRef?list.filter(r=>r.key!==rk):list.concat([{key:rk,user,text:(cur&&cur.text)||"",refBy:me.name,at:new Date().toISOString()}]); persist(Object.assign({},data,{matomeRefs:next})); };
+  const doneNow=()=>{ if(!String(txt||"").trim()){ alert("まだ何も書かれていません"); return; } save("done"); };
+  const hm=(ts)=>{ const d=new Date(ts); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); };
+  const mine=(recs||[]).filter(r=>r&&!r.__msg&&(allU||r.user===user||r.user==="全体")).slice().sort((a,b)=>String(a.ts||"").localeCompare(String(b.ts||"")));
+  const ta=(rows,h)=><textarea rows={rows} style={h?{height:h}:null} value={txt} readOnly={locked} placeholder="例：来所後すぐにお部屋を選ばれ、水筒・お弁当箱洗いやベッドメイクをご自身で済まされました。…" onChange={e=>{ dirty.current=true; setTxt(e.target.value); }} onBlur={()=>{ if(dirty.current) save(); }}/>;
+  const btns=locked?<div style={{display:"flex",gap:6,marginLeft:"auto",flexWrap:"wrap"}}>{me.isAdmin&&<Btn kind="ghost2" onClick={togRef}>{isRef?"⭐ 参考から外す":"☆ 今後の参考にする"}</Btn>}<Btn kind="ghost2" onClick={()=>{ setEditing(true); setOpen(true); }}>✏️ 編集する</Btn></div>
+    :<div style={{display:"flex",gap:6,marginLeft:"auto",flexWrap:"wrap"}}>{st==="done"&&editing&&<Btn kind="ghost2" onClick={()=>{ dirty.current=false; setTxt(cur?cur.text:""); setEditing(false); }}>やめる</Btn>}<Btn kind="ghost2" onClick={()=>save("draft")}>💾 途中で保存</Btn><Btn onClick={doneNow}>✅ 完成にする</Btn></div>;
+  const cnt=<span className="tiny" style={{color:n>220?"#C0392B":"#9A8A90"}}>{n}字（目安 約220字まで）</span>;
   return <div className={"mt-box"+(st==="done"?" done":"")}>
-    <div className="mt-head" onClick={()=>setOpen(o=>!o)}><span className="mt-u">{user}</span><span className={"mt-st "+(st||"none")}>{st==="done"?"✅ 完成":st==="draft"?"✏️ 途中":"未記入"}</span>{cur&&<span className="mt-by">{String(cur.by||"").split(/[\s　]/)[0]}・{new Date(cur.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span>}<span className="mt-tg">{open?"▲":"▼"}</span></div>
+    <div className="mt-head" onClick={()=>setOpen(o=>!o)}><span className="mt-u">{user}</span><span className={"mt-st "+(st||"none")}>{st==="done"?"✅ 完成":st==="draft"?"✏️ 途中":"未記入"}</span>{isRef&&<span className="mt-st ref">⭐ 参考</span>}{cur&&<span className="mt-by">{String(cur.by||"").split(/[\s　]/)[0]}・{new Date(cur.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span>}<span className="mt-tg">{open?"▲":"▼"}</span></div>
     {open?<div className="mt-body">
-      <textarea rows={5} value={txt} placeholder="例：来所後すぐにお部屋を選ばれ、水筒・お弁当箱洗いやベッドメイクをご自身で済まされました。…" onChange={e=>{ dirty.current=true; setTxt(e.target.value); }} onBlur={()=>{ if(dirty.current) save(); }}/>
-      <div className="mt-foot"><span className="tiny" style={{color:n>220?"#C0392B":"#9A8A90"}}>{n}字（目安 約220字まで）</span><div style={{display:"flex",gap:6,marginLeft:"auto"}}><Btn kind="ghost2" onClick={()=>save("draft")}>💾 途中で保存</Btn><Btn onClick={()=>{ if(!String(txt||"").trim()){ alert("まだ何も書かれていません"); return; } save("done"); }}>✅ 完成にする</Btn></div></div>
+      {!locked&&<button className="mt-split-btn" onClick={()=>setSplit(true)}>📖 記録を見ながら書く（上に記録・下に入力）</button>}
+      {locked?<div className="mt-done-txt">{cur&&cur.text}</div>:ta(5)}
+      <div className="mt-foot">{!locked&&cnt}{btns}</div>
     </div>:(cur&&<div className="mt-preview" onClick={()=>setOpen(true)}>{cur.text}</div>)}
+    {split&&<div className="mt-split" style={vv?{height:vv.h,top:vv.t}:null}>
+      <div className="mt-split-h"><b>{user}</b><span className="tiny">の記録（{fmtDate(date)}〜翌朝・{mine.length}件）</span><label className="mt-allu"><input type="checkbox" checked={allU} onChange={e=>setAllU(e.target.checked)}/>全員</label><button className="mt-split-x" onClick={()=>{ if(dirty.current) save(); setSplit(false); }}>✕ 閉じる</button></div>
+      <div className="mt-split-list">{mine.length===0?<p className="empty">この日の記録はまだありません。</p>:mine.map(r=><div key={r.id} className="mt-rec"><span className="mt-rec-t">{hm(r.ts)}</span>{allU&&<span className="mt-rec-u">{String(r.user||"").split(/[\s　]/)[0]}</span>}<span className="mt-rec-i">{String(r.item||"")}</span>{r.thumb&&<img src={r.thumb} alt="" className="noSave" draggable={false}/>}</div>)}</div>
+      <div className="mt-split-in"><div className="mt-split-lab">📝 【利用のご様子のまとめ】 {cnt}</div>{ta(5,vv?Math.round(Math.min(220,Math.max(84,vv.h*0.26))):null)}<div className="mt-foot">{btns}</div></div>
+    </div>}
   </div>;
 }
+function MatomeRefList({data,persist}){ const refs=matomeRefsOf(data).slice().sort((a,b)=>String(b.key).localeCompare(String(a.key))); if(!refs.length) return null;
+  return <details className="mt-reflist"><summary>⭐ 今後の参考にしているまとめ（{refs.length}件・管理者）</summary>{refs.map(r=>{ const [d]=String(r.key).split("|"); const live=matomeOf(data,d,r.user); return <div key={r.key} className="mt-ref"><div className="tiny"><b>{r.user}</b>　{d}　（{String(r.refBy||"").split(/[\s　]/)[0]}）<button className="mini-del" style={{marginLeft:8}} onClick={()=>persist(Object.assign({},data,{matomeRefs:matomeRefsOf(data).filter(x=>x.key!==r.key)}))}>外す</button></div><div className="mt-ref-t">{(live&&live.text)||r.text}</div></div>; })}<p className="tiny">AIまとめが使えるようになったら、ここにあるまとめ（同じ方のものを優先）を文体・長さ・観点の手本として使います。</p></details>; }
 /* ver.209: 次回利用予定日（利用日×利用者）。記録ページと日誌まとめで共通 */
 function nextVisitOf(data,date,user){ return (((data&&data.nextVisit)||{})[date]||{})[normName(user)]||""; }
 function nextVisitPatch(data,date,user,val){ const nv=Object.assign({},(data&&data.nextVisit)||{}); const day=Object.assign({},nv[date]||{}); const k=normName(user); if(val) day[k]=val; else delete day[k]; if(Object.keys(day).length) nv[date]=day; else delete nv[date]; return {nextVisit:nv}; }
@@ -1492,6 +1535,7 @@ function Nisshi({me,data,persist}){
     if(_plan) s+="\n\n【個別訓練計画（本人の目標・取り組むこと）】\n"+_plan;
     const _pi=planItemsFor(data,user,date); if(_pi){ s+="\n\n【個別訓練計画の項目（本人の取り組み／支援者の支援内容）】\n"+planItemsText(_pi)+"\n※記録のうち「【目標：〇〇】」で始まるものは、上の該当項目についての様子です。ご様子の中で、その目標と結び付けて自然に触れてください（できた点・取り組んだ点を事実に沿って）。"; }
     try{ if(SB_ON){ const list=await nsList(); const mine=(list||[]).filter(r=>r.user_name===user && String(r.biz_date)<date).sort((a,b)=>String(b.biz_date).localeCompare(String(a.biz_date))); if(mine[0]){ const full=await nsGet(mine[0].id); if(full&&full.data&&full.data.appearance){ s+="\n\n【前回（"+mine[0].biz_date+"）のご様子】\n"+String(full.data.appearance).slice(0,800); } } const paper=(list||[]).filter(r=>r.user_name===user && String(r.keywords||"").includes("【紙】")).sort((a,b)=>String(b.biz_date).localeCompare(String(a.biz_date))); if(paper[0] && (!mine[0]||paper[0].id!==mine[0].id)){ const pf=await nsGet(paper[0].id); if(pf&&pf.data&&pf.data.appearance){ s+="\n\n【過去の記録（"+paper[0].biz_date+"・参考）】\n"+String(pf.data.appearance).slice(0,800); } } const styled=(list||[]).filter(r=>String(r.keywords||"").includes("#STYLEREF#")).sort((a,b)=>String(b.biz_date).localeCompare(String(a.biz_date))).slice(0,3); if(styled.length){ let ex=""; for(const r of styled){ const sf=await nsGet(r.id); if(sf&&sf.data&&sf.data.appearance){ const bef=sf.data.appearanceBefore; if(bef&&String(bef).trim()&&String(bef)!==String(sf.data.appearance)){ ex+="\n【まとめ例】修正前："+String(bef).slice(0,300)+"\n→修正後："+String(sf.data.appearance).slice(0,400); } else { ex+="\n・"+String(sf.data.appearance).slice(0,400); } const ab=sf.data.activityBefore, af=sf.data.activityFinal; if(af&&String(af).trim()&&String(ab||"")!==String(af)){ ex+="\n【活動記録の書き方】修正前："+String(ab||"").slice(0,250)+"\n→修正後："+String(af).slice(0,350); } } } if(ex) s+="\n\n【表現の参考（管理者が整えた過去のまとめ・活動記録。文体・言い回し・まとめ方・長さをこれに寄せる。「修正前→修正後」の例は“どう直すか”の手本。内容はコピーしない）】"+ex; } } }catch(e){}
+    s+=matomeRefText(data,user,4);
     return s;
   };
   // トーン調整（ご様子の本文だけ作り直す）
@@ -1573,7 +1617,16 @@ function Nisshi({me,data,persist}){
     return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:null,dinnerPhoto:null,breakfastPhoto:null}); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
-  const noAiOut=async(kind)=>{ setNoAiBusy(kind); setErr(""); try{ const buf=await noAiBuf(); if(kind==="share"){ const r=await shareXlsx(buf,noAiName(),dlXlsx); if(r==="download") flash2("この端末は共有に対応していないため、ダウンロードしました"); } else dlXlsx(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),noAiName()); }catch(e){ setErr("Excelを作れませんでした（"+String(e&&e.message||e)+"）"); } setNoAiBusy(""); };
+  /* ver.217: AIなしでExcelを出したときも、日誌（履歴）に保存する。あとで「日誌の一覧」から呼び出せる */
+  const saveNoAiLog=async()=>{ if(!SB_ON) return; try{ const b=noAiBody(); const id="ns_"+user+"_"+date; let ex=null; try{ const g=await nsGet(id); ex=g&&g.data; }catch(e){}
+    const log={at:new Date().toISOString(),by:me.name,form:noAiForm};
+    const base=(f&&f.name===user)?Object.assign({},buildInitial({}),f):buildInitial({});
+    const ff=ex?Object.assign({},ex,{name:user,appearance:b.appearance||ex.appearance||"",nextVisitDate:b.nextVisitDate||ex.nextVisitDate||"",staff:b.staff||ex.staff||"",exports:[...(ex.exports||[]),log].slice(-20)})
+      :Object.assign({},base,{name:user,appearance:b.appearance||"",urine:b.urine,stool:b.stool,medication:b.medication,period:b.period,staff:b.staff,otherUsers:b.otherUsers,nextVisitDate:b.nextVisitDate||"",dinnerMenu:b.dinnerMenu,breakfastMenu:b.breakfastMenu,status:"draft",noAi:true,exports:[log]});
+    const kw=[ff.name,ff.appearance,ff.special,ff.program,ff.staff,ff.dinnerMenu,ff.breakfastMenu,ff.vitals1,markKw(ff),(ff.styleRef?"#STYLEREF#":"")].filter(Boolean).join(" ");
+    await nsSave({id,user_name:user,biz_date:date,sex:(resSex[user]||""),keywords:kw,data:ff,created:new Date().toISOString()});
+  }catch(e){} };
+  const noAiOut=async(kind)=>{ setNoAiBusy(kind); setErr(""); try{ const buf=await noAiBuf(); if(kind==="share"){ const r=await shareXlsx(buf,noAiName(),dlXlsx); if(r==="download") flash2("この端末は共有に対応していないため、ダウンロードしました"); } else dlXlsx(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),noAiName()); saveNoAiLog(); }catch(e){ setErr("Excelを作れませんでした（"+String(e&&e.message||e)+"）"); } setNoAiBusy(""); };
   const shareAi=async()=>{ try{ const buf=await fetchNisshiBuf(); const r=await shareXlsx(buf,"利用日誌_"+(f.name||"")+"_"+date+".xlsx",dlXlsx); if(r==="download") flash2("この端末は共有に対応していないため、ダウンロードしました"); }catch(e){ setErr("共有できませんでした（"+String(e&&e.message||e)+"）"); } };
   const toExcel=async()=>{
     try{
@@ -2697,8 +2750,9 @@ function Records({me,data,persist,reload}){
         const rowSel=(!r.__msg&&selMode)?<label key={r.id} className={"bulk-pick"+(selIds.indexOf(r.id)>=0?" on":"")}><input type="checkbox" checked={selIds.indexOf(r.id)>=0} onChange={()=>togSel(r.id)}/>{row}</label>:row;
         return grp&&!selMode?<React.Fragment key={"g_"+r.id}><button className="bulk-grp" onClick={()=>openBulk(grp)}>📝 {hm(r.ts)} の{grp.length}件をまとめて編集</button>{rowSel}</React.Fragment>:rowSel; }); })()}</div>
       {(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)).length>0&&<details className="mt-wrap" open><summary>📝 最後の業務：ご家族に送る利用日誌の【利用のご様子のまとめ】を記入してください <b>{(()=>{ const us=(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)); const d=us.filter(u=>{ const m=matomeOf(data,effDate,u); return m&&m.status==="done"; }).length; return "（完成 "+d+"／"+us.length+"）"; })()}</b></summary>
-        <p className="tiny" style={{margin:"6px 0"}}>業務の途中で少しずつ書いて「途中で保存」できます。書き終えたら「✅ 完成にする」を押してください。ここに書いた内容が、日誌まとめ・Excel出力の【利用のご様子まとめ】に入ります。</p>
-        {(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)).map(u=><MatomeBox key={effDate+"_"+u} data={data} persist={persist} me={me} date={effDate} user={u}/>)}
+        <p className="tiny" style={{margin:"6px 0"}}>業務の途中で少しずつ書いて「途中で保存」できます。書き終えたら「✅ 完成にする」を押してください。完成後も「✏️ 編集する」で直せます。「📖 記録を見ながら書く」で、上に記録・下に入力欄の画面になります。ここに書いた内容が、日誌まとめ・Excel出力の【利用のご様子まとめ】に入ります。</p>
+        {(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)).map(u=><MatomeBox key={effDate+"_"+u} data={data} persist={persist} me={me} date={effDate} user={u} recs={log}/>)}
+        {me.isAdmin&&<MatomeRefList data={data} persist={persist}/>}
       </details>}
 
     </>}
@@ -3104,7 +3158,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.216〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.217〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
