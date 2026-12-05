@@ -733,6 +733,10 @@
 .mt-reflist{margin-top:10px;font-size:13px;} .mt-reflist>summary{cursor:pointer;font-weight:800;color:#9A7A10;}
 .mt-ref{border:1px solid #F0E2B0;background:#FFFCEF;border-radius:10px;padding:6px 8px;margin:6px 0;} .mt-ref-t{font-size:13px;line-height:1.6;white-space:pre-wrap;color:#4A3F45;}
 .mt-preview{padding:0 10px 10px;font-size:13px;color:#5A4E54;line-height:1.6;white-space:pre-wrap;max-height:4.8em;overflow:hidden;cursor:pointer;}
+.nsp-wrap{margin:6px 0 8px;border:1px solid #D7E6F3;border-radius:12px;background:#fff;padding:6px 10px;} .nsp-wrap>summary{cursor:pointer;font-weight:800;color:#3D73A6;font-size:14px;}
+.nsp .ns-ph-i{position:relative;} .nsp-tm{position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,.55);color:#fff;font-style:normal;font-size:11px;border-radius:5px;padding:0 4px;} .nsp-cr{position:absolute;right:2px;bottom:2px;background:#C9788F;color:#fff;font-style:normal;font-size:11px;border-radius:5px;padding:0 3px;}
+.nsp-sel{margin:4px 0 8px;} .nsp-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dotted #E3ECF5;flex-wrap:wrap;} .nsp-row img{width:52px;height:52px;object-fit:cover;border-radius:8px;} .nsp-row span{font-size:13px;color:#5A4E54;}
+.nsp-cb{display:flex;gap:6px;margin-left:auto;} .nsp-cb button{border:1.5px solid #E8C3CF;background:#FFF6F8;color:#B0607A;border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;cursor:pointer;}
 .noai-box{margin:8px 0 10px;padding:10px 12px;border:1.5px solid #CFE3F2;border-radius:14px;background:#F6FAFE;}
 .noai-h{font-weight:800;color:#3D73A6;font-size:15px;margin-bottom:6px;}
 .noai-h span{font-weight:400;font-size:12px;color:#6A8BAA;}
@@ -1249,6 +1253,41 @@ function mealPhotoCands(data,ds){ const [bs,be]=bizWindow(ds); const ml=((data&&
   ((data&&data.records)||[]).forEach(r=>{ if(!r||!r.photoId) return; if(!(/食事/.test(String(r.cat||""))||/写真（食事/.test(r.item||""))) return; const t=new Date(r.ts); if(!(t>=bs&&t<be)) return; if(seen[r.photoId]) return; seen[r.photoId]=1; const nextDay=t.getDate()!==bs.getDate(); (nextDay&&t.getHours()>=4?o.b:o.d).push({key:"rec:"+r.photoId,src:r.thumb||"",photoId:r.photoId}); });
   return o; }
 function mealPhotoPick(cands,sel){ if(sel==="none") return null; const c=(sel&&sel!=="auto")?(cands.find(x=>x.key===sel)||null):(cands[0]||null); if(!c) return null; return c.photoId?{photoId:c.photoId}:{data:c.src}; }
+/* ver.218: 日誌に入れる写真の選択（利用日×利用者）。AIなし出力・日誌まとめで共通。切り取った写真は photos 表に別保存し、元の写真は変えない */
+function nsPhOf(data,date,user){ return (((data&&data.nsPhotos)||{})[date]||{})[normName(user)]||{}; }
+function nsPhPatch(data,date,user,obj){ const all=Object.assign({},(data&&data.nsPhotos)||{}); const day=Object.assign({},all[date]||{}); const k=normName(user); day[k]=Object.assign({},day[k]||{},obj); if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsPhotos:all}; }
+function nsPhCropRef(ph,key){ const id=ph&&ph.crop&&ph.crop[key]; return id?{photoId:id}:null; }
+function nsMealOut(ph,cands,slot,legacySel){ const sel=(ph[slot]!==undefined?ph[slot]:legacySel)||"auto"; if(sel==="none") return null; const c=(sel!=="auto")?(cands.find(x=>x.key===sel)||null):(cands[0]||null); if(!c) return null; return nsPhCropRef(ph,c.key)||(c.photoId?{photoId:c.photoId}:{data:c.src}); }
+function nsBandOut(ph,dayPhotos){ return (ph.band||[]).slice(0,4).map(id=>dayPhotos.find(p=>p.id===id)).filter(Boolean).map(p=>{ const d=new Date(p.ts); return Object.assign({ts:d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")},nsPhCropRef(ph,"rec:"+p.id)||{photoId:p.id}); }); }
+function nsDayOut(ph,legacyId){ const id=ph.day!==undefined?ph.day:legacyId; if(!id) return null; return nsPhCropRef(ph,"rec:"+id)||{photoId:id}; }
+function dataThumb(src,max){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const s=Math.min(1,(max||200)/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",0.6)); }; im.onerror=()=>res(""); im.src=src; }); }
+function NsPhotoPicker({data,persist,date,user,dayPhotos,mCands,mode}){
+  const ph=nsPhOf(data,date,user); const [crop,setCrop]=useState(null); const [busy,setBusy]=useState(""); const [msg,setMsg]=useState("");
+  const set=(obj)=>persist(Object.assign({},data,nsPhPatch(data,date,user,obj)));
+  const thumbOf=(key,src)=>(ph.cthumb&&ph.cthumb[key])||src;
+  const startCrop=async(key,src,photoId)=>{ setMsg(""); let full=src; if(photoId){ setBusy(key); try{ const r=await sbPhotoFull(photoId); if(r&&r.image) full=r.image; }catch(e){} setBusy(""); } if(!full){ setMsg("写真を読み込めませんでした"); return; } setCrop({key,src:full}); };
+  const doneCrop=async(u)=>{ const key=crop.key; setCrop(null); setBusy(key); try{ const id="nsc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); await sbInsertPhoto({id,meta:{t:"nsc",of:key,date,user},image:u,created:new Date().toISOString()}); const th=await dataThumb(u,220); const cur=nsPhOf(data,date,user); set({crop:Object.assign({},cur.crop||{},{[key]:id}),cthumb:Object.assign({},cur.cthumb||{},{[key]:th})}); setMsg("✂ 切り取りました（元の写真はそのままです）"); }catch(e){ setMsg("保存できませんでした。通信状況をご確認ください。"); } setBusy(""); };
+  const undoCrop=(key)=>{ const c=Object.assign({},ph.crop||{}), t=Object.assign({},ph.cthumb||{}); delete c[key]; delete t[key]; set({crop:c,cthumb:t}); };
+  const cropBtns=(key,src,photoId)=><span className="nsp-cb"><button type="button" onClick={()=>startCrop(key,src,photoId)}>{busy===key?"…":"✂ 切り取り・回転"}</button>{ph.crop&&ph.crop[key]&&<button type="button" onClick={()=>undoCrop(key)}>元に戻す</button>}</span>;
+  const band=ph.band||[]; const togBand=(id)=>{ if(band.indexOf(id)>=0) set({band:band.filter(x=>x!==id)}); else { if(band.length>=4){ setMsg("時間帯の写真は4枚までです（各時間帯に1枚）"); return; } set({band:band.concat([id])}); } };
+  const hm=(ts)=>{ const d=new Date(ts); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); };
+  const tile=(on,src,label,onClick,key)=><button type="button" className={"ns-ph-i"+(on?" on":"")} onClick={onClick}><img src={src} alt=""/>{on&&<b>✓</b>}{label&&<em className="nsp-tm">{label}</em>}{ph.crop&&ph.crop[key]&&<em className="nsp-cr">✂</em>}</button>;
+  return <div className="nsp">
+    {mode==="lite"&&<><div className="ns-ph-t">時間帯の写真（4つの時間帯に各1枚・最大4枚・選んだ順は関係なし）</div>
+      {dayPhotos.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の「{user}」さんの写真はありません（記録タブの📷で撮った写真が出ます）。</p>:<div className="ns-ph-g">{dayPhotos.map(p=><React.Fragment key={p.id}>{tile(band.indexOf(p.id)>=0,thumbOf("rec:"+p.id,p.thumb),hm(p.ts),()=>togBand(p.id),"rec:"+p.id)}</React.Fragment>)}</div>}
+      {band.length>0&&<div className="nsp-sel">{dayPhotos.filter(p=>band.indexOf(p.id)>=0).map(p=><div key={p.id} className="nsp-row"><img src={thumbOf("rec:"+p.id,p.thumb)} alt=""/><span>{hm(p.ts)} の写真</span>{cropBtns("rec:"+p.id,p.thumb,p.id)}</div>)}<p className="tiny" style={{margin:"2px 0 0"}}>写真は撮った時刻の時間帯の欄の下に入ります。写真がある欄は記録が少なめになり、ほかの欄に自動で振り分けます。</p></div>}</>}
+    {mode!=="lite"&&<><div className="ns-ph-t">その日のご様子写真（1枚）</div>
+      {dayPhotos.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の「{user}」さんの写真はありません（記録タブの📷で撮った写真が出ます）。</p>:<div className="ns-ph-g"><button type="button" className={"ns-ph-x"+(!ph.day?" on":"")} onClick={()=>set({day:""})}>なし</button>{dayPhotos.map(p=><React.Fragment key={p.id}>{tile(ph.day===p.id,thumbOf("rec:"+p.id,p.thumb),hm(p.ts),()=>set({day:p.id}),"rec:"+p.id)}</React.Fragment>)}</div>}
+      {ph.day&&dayPhotos.some(p=>p.id===ph.day)&&<div className="nsp-sel"><div className="nsp-row"><img src={thumbOf("rec:"+ph.day,(dayPhotos.find(p=>p.id===ph.day)||{}).thumb)} alt=""/><span>選んだ写真</span>{cropBtns("rec:"+ph.day,"",ph.day)}</div></div>}</>}
+    {[["d","夕食の写真（夕食メニュー欄の右に入ります）"],["b","朝食の写真（朝食メニュー欄の右に入ります）"]].map(([k,lab])=>{ const cs=mCands[k]||[]; const sel=ph[k]||"auto"; const cur=sel==="auto"?(cs[0]&&cs[0].key):sel; const c=cs.find(x=>x.key===cur); return <div key={k}>
+      <div className="ns-ph-t">{lab}</div>
+      {cs.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の写真はありません（食事記録カレンダー、または記録タブの「📷 食事」で撮った写真が自動で出ます）。</p>:<><div className="ns-ph-g"><button type="button" className={"ns-ph-x"+(sel==="none"?" on":"")} onClick={()=>set({[k]:"none"})}>なし</button>{cs.map(x=><React.Fragment key={x.key}>{tile(sel!=="none"&&cur===x.key,thumbOf(x.key,x.src),"",()=>set({[k]:x.key}),x.key)}</React.Fragment>)}</div>
+        {sel!=="none"&&c&&<div className="nsp-sel"><div className="nsp-row"><img src={thumbOf(c.key,c.src)} alt=""/><span>{sel==="auto"?"自動で選んだ写真":"選んだ写真"}</span>{cropBtns(c.key,c.photoId?"":c.src,c.photoId)}</div></div>}</>}
+    </div>; })}
+    {msg&&<p className="tiny" style={{color:"#B25E77",fontWeight:700,margin:"4px 0 0"}}>{msg}</p>}
+    {crop&&<CropModal src={crop.src} onCancel={()=>setCrop(null)} onDone={doneCrop}/>}
+  </div>;
+}
 function stripPhotoLines(t){ return String(t||"").split("\n").filter(l=>!/^\s*(\d{1,2}[:：]\d{2}\s*)?📷/.test(l)).join("\n"); }
 function normName(s){return String(s||"").replace(/[\s　]/g,"").replace(/^[^぀-ヿ一-鿿]+/,"").replace(/(様|さま|さん|殿|くん|君|ちゃん)+$/,"");}
 /* ver.205: 名前の後ろに「様」などが付いたまま登録された個別訓練計画のキーを、記録ページの利用者名と合うように直す */
@@ -1590,7 +1629,7 @@ function Nisshi({me,data,persist}){
   const staffOut=()=>{ const d=staffDetailLabel(data,date); if(d) return d; const st=String((f&&f.staff)||""); if(/夕勤|夜勤/.test(st)) return st; return shiftStaffLabel(data,date)||st; };
   const fetchNisshiBuf=async()=>{
     const _next=[f.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
-    const body=Object.assign({},f,{date,nextRequest:_next,program:perfTidyLines(stripMenuLines(stripPhotoLines(f.program))),dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,f.name||user),dayPhoto:f.dayPhotoId?{photoId:f.dayPhotoId}:null,dinnerPhoto:mealPhotoPick(mCands.d,f.dinnerPhotoSel||"auto"),breakfastPhoto:mealPhotoPick(mCands.b,f.breakfastPhotoSel||"auto")});
+    const body=Object.assign({},f,{date,nextRequest:_next,program:perfTidyLines(stripMenuLines(stripPhotoLines(f.program))),dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,f.name||user),dayPhoto:nsDayOut(nsPhOf(data,date,f.name||user),f.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,f.name||user),mCands.d,"d",f.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,f.name||user),mCands.b,"b",f.breakfastPhotoSel)});
     try{ const r2=await ns2Call(body); if(r2.ok){ setLastOut("v2"); return await r2.arrayBuffer(); } if(r2.status!==409){ let m=""; try{ m=(await r2.json()).error||""; }catch(e){} setErr("新しいひな形での作成に失敗したため、従来の形式で作成しました（"+r2.status+" "+m+"）。管理者にお知らせください。"); } }catch(e){ setErr("新しいひな形での作成に失敗したため、従来の形式で作成しました。"); }
     setLastOut("legacy");
     const res=await authFetch(SUPABASE_URL+"/functions/v1/nisshi-excel",{method:"POST",body:JSON.stringify(Object.assign({},f,{date,nextRequest:_next,program:perfTidyLines(stripMenuLines(stripPhotoLines(f.program))),dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut()}))});
@@ -1614,7 +1653,7 @@ function Nisshi({me,data,persist}){
     const program=lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():perfTidyLines(stripMenuLines(stripPhotoLines(progText)));
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
     const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
-    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:null,dinnerPhoto:null,breakfastPhoto:null}); };
+    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined}); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
   /* ver.217: AIなしでExcelを出したときも、日誌（履歴）に保存する。あとで「日誌の一覧」から呼び出せる */
@@ -1773,7 +1812,8 @@ function Nisshi({me,data,persist}){
     {user&&<div className="noai-box no-print">
       <div className="noai-h">📄 AIを使わないExcel出力 <span>（記録から自動で埋めます）</span></div>
       <div className="noai-forms">{[["lite","試しのフォーム","細かい内容なし・時間帯ごと・写真なし"],["normal","いつものひな形","使用中のひな形（Ver15など）"]].map(([v,l,d])=><button key={v} className={"noai-f"+(noAiForm===v?" on":"")} onClick={()=>{ setNoAiForm(v); try{ localStorage.setItem("mizuho_noai_form",v); }catch(e){} }}><b>{l}</b><small>{d}</small></button>)}</div>
-      <p className="tiny" style={{margin:"4px 0 6px"}}>バイタル・排泄・投薬・担当職員・活動記録・食事メニュー・次回利用予定日を入れます。{noAiForm==="lite"?"活動記録は記録ボタンの項目だけ（細かい文は入れません）。担当職員はその日に入った全員と勤務（夕勤・夜勤など）を入れます。":"活動記録は細かい内容も入れます。"}「利用のご様子」は、下の日誌フォームに書いてあればそれを入れ、なければ空欄（手書き用）になります。</p>
+      <p className="tiny" style={{margin:"4px 0 6px"}}>バイタル・排泄・投薬・担当職員・活動記録・食事メニュー・次回利用予定日を入れます。{noAiForm==="lite"?"活動記録は記録ボタンの項目だけ（細かい文は入れません）。食事の写真は自動で入り、時間帯の写真は下で選んだもの（各時間帯1枚まで）が入ります。担当職員はその日に入った全員と勤務（夕勤・夜勤など）を入れます。":"活動記録は細かい内容も入れます。"}「利用のご様子」は、下の日誌フォームに書いてあればそれを入れ、なければ空欄（手書き用）になります。</p>
+      <details className="nsp-wrap" open><summary>📷 Excelに入れる写真{(()=>{ const ph=nsPhOf(data,date,user); const n=noAiForm==="lite"?(ph.band||[]).length:(ph.day?1:0); return "（"+(noAiForm==="lite"?"時間帯 "+n+"枚":"ご様子 "+n+"枚")+"・食事は自動）"; })()}</summary><NsPhotoPicker data={data} persist={persist} date={date} user={user} dayPhotos={dayPhotos} mCands={mCands} mode={noAiForm==="lite"?"lite":"normal"}/></details>
       <div className="n-actions" style={{marginTop:4}}>
         <Btn kind="ghost2" onClick={()=>setNoAiPv(true)}>👁 プレビュー</Btn>
         <Btn onClick={()=>noAiOut("dl")}>{noAiBusy==="dl"?"作成中…":"⬇ Excel出力"}</Btn>
@@ -1867,18 +1907,7 @@ function Nisshi({me,data,persist}){
       <div className="nf ns-ph">
         <label>📷 Excelに入れる写真</label>
         {ns2&&!ns2.active&&<p className="tiny" style={{margin:"0 0 6px",color:"#B07A2E"}}>※ 写真は、管理者が「新しいひな形（目印入り）」を使い始めるとExcelに入ります。いまは選んでおくだけになります。</p>}
-        <div className="ns-ph-t">その日のご様子写真（1枚）</div>
-        {dayPhotos.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の「{user}」さんの写真はありません（記録タブの📷で撮った写真が出ます）。</p>:<div className="ns-ph-g">
-          <button type="button" className={"ns-ph-x"+(!f.dayPhotoId?" on":"")} onClick={()=>setField("dayPhotoId","")}>なし</button>
-          {dayPhotos.map(p=><button type="button" key={p.id} className={"ns-ph-i"+(f.dayPhotoId===p.id?" on":"")} onClick={()=>setField("dayPhotoId",p.id)}><img src={p.thumb} alt=""/>{f.dayPhotoId===p.id&&<b>✓</b>}</button>)}
-        </div>}
-        {[["d","夕食の写真（夕食メニュー欄に入ります）","dinnerPhotoSel"],["b","朝食の写真（朝食メニュー欄に入ります）","breakfastPhotoSel"]].map(([k,lab,fk])=>{ const cs=mCands[k]; const sel=f[fk]||"auto"; const cur=sel==="auto"?(cs[0]&&cs[0].key):sel; return <div key={k}>
-          <div className="ns-ph-t">{lab}</div>
-          {cs.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の写真はありません（食事記録カレンダー、または記録タブの「📷 食事」で撮った写真が出ます）。</p>:<div className="ns-ph-g">
-            <button type="button" className={"ns-ph-x"+(sel==="none"?" on":"")} onClick={()=>setField(fk,"none")}>なし</button>
-            {cs.map(c=><button type="button" key={c.key} className={"ns-ph-i"+(sel!=="none"&&cur===c.key?" on":"")} onClick={()=>setField(fk,c.key)}><img src={c.src} alt=""/>{sel!=="none"&&cur===c.key&&<b>✓</b>}</button>)}
-          </div>}
-        </div>; })}
+        <NsPhotoPicker data={data} persist={persist} date={date} user={user} dayPhotos={dayPhotos} mCands={mCands} mode="normal"/>
       </div>
       {f&&f.status&&f.status!=="draft"&&<div className="tiny" style={{marginBottom:6,fontWeight:700,color:f.status==="reviewed"?"#2E8B57":"#B25E77"}}>{f.status==="submitted"?("📤 提出済み"+(f.submittedBy?("（提出者："+f.submittedBy+"）"):"")+"・管理者の確認待ち"):("✅ 確認済み"+(f.reviewedBy?("（"+f.reviewedBy+"）"):""))}</div>}
       <div className="n-actions no-print">
@@ -3158,7 +3187,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.217〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.218〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }

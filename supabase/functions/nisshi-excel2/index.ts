@@ -93,7 +93,8 @@ serve(async (req) => {
     // 試しのフォーム（AIを使わない出力）は、アプリがひな形を一緒に送る（使用中のひな形は変えない）
     const tb = (f.form === "lite" && f.templateB64) ? b64ToBytes(String(f.templateB64)) : await dl(path); if (!tb) return json({ legacy: true }, 409);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(tb); const ws = wb.worksheets[0];
-    const imgs = { day: await resolveImg(f.dayPhoto), dinner: await resolveImg(f.dinnerPhoto), breakfast: await resolveImg(f.breakfastPhoto) };
+    const band: { data: string; ts: string }[] = []; for (const p of (Array.isArray(f.bandPhotos) ? f.bandPhotos.slice(0, 4) : [])) { const d = await resolveImg(p); if (d) band.push({ data: d, ts: String((p && p.ts) || "") }); }
+    const imgs = { day: await resolveImg(f.dayPhoto), dinner: await resolveImg(f.dinnerPhoto), breakfast: await resolveImg(f.breakfastPhoto), band };
     fillMarked(wb, ws, f, imgs);
     ws.pageSetup = { ...(ws.pageSetup || {}), orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true } as any;
     const out = await wb.xlsx.writeBuffer();
