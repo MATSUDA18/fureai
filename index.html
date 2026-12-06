@@ -1259,7 +1259,7 @@ function nsPhOf(data,date,user){ return (((data&&data.nsPhotos)||{})[date]||{})[
 function nsPhPatch(data,date,user,obj){ const all=Object.assign({},(data&&data.nsPhotos)||{}); const day=Object.assign({},all[date]||{}); const k=normName(user); day[k]=Object.assign({},day[k]||{},obj); if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsPhotos:all}; }
 function nsPhCropRef(ph,key){ const id=ph&&ph.crop&&ph.crop[key]; return id?{photoId:id}:null; }
 function nsMealOut(ph,cands,slot,legacySel){ const sel=(ph[slot]!==undefined?ph[slot]:legacySel)||"auto"; if(sel==="none") return null; const c=(sel!=="auto")?(cands.find(x=>x.key===sel)||null):(cands[0]||null); if(!c) return null; return nsPhCropRef(ph,c.key)||(c.photoId?{photoId:c.photoId}:{data:c.src}); }
-function nsBandOut(ph,dayPhotos){ return (ph.band||[]).slice(0,4).map(id=>dayPhotos.find(p=>p.id===id)).filter(Boolean).map(p=>{ const d=new Date(p.ts); return Object.assign({ts:d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")},nsPhCropRef(ph,"rec:"+p.id)||{photoId:p.id}); }); }
+function nsBandOut(ph,dayPhotos){ return (ph.band||[]).slice(0,8).map(id=>dayPhotos.find(p=>p.id===id)).filter(Boolean).map(p=>{ const d=new Date(p.ts); return Object.assign({ts:d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")},nsPhCropRef(ph,"rec:"+p.id)||{photoId:p.id}); }); }
 function nsDayOut(ph,legacyId){ const id=ph.day!==undefined?ph.day:legacyId; if(!id) return null; return nsPhCropRef(ph,"rec:"+id)||{photoId:id}; }
 function dataThumb(src,max){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const s=Math.min(1,(max||200)/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",0.6)); }; im.onerror=()=>res(""); im.src=src; }); }
 function NsPhotoPicker({data,persist,date,user,dayPhotos,mCands,mode}){
@@ -1270,13 +1270,13 @@ function NsPhotoPicker({data,persist,date,user,dayPhotos,mCands,mode}){
   const doneCrop=async(u)=>{ const key=crop.key; setCrop(null); setBusy(key); try{ const id="nsc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); await sbInsertPhoto({id,meta:{t:"nsc",of:key,date,user},image:u,created:new Date().toISOString()}); const th=await dataThumb(u,220); const cur=nsPhOf(data,date,user); set({crop:Object.assign({},cur.crop||{},{[key]:id}),cthumb:Object.assign({},cur.cthumb||{},{[key]:th})}); setMsg("✂ 切り取りました（元の写真はそのままです）"); }catch(e){ setMsg("保存できませんでした。通信状況をご確認ください。"); } setBusy(""); };
   const undoCrop=(key)=>{ const c=Object.assign({},ph.crop||{}), t=Object.assign({},ph.cthumb||{}); delete c[key]; delete t[key]; set({crop:c,cthumb:t}); };
   const cropBtns=(key,src,photoId)=><span className="nsp-cb"><button type="button" onClick={()=>startCrop(key,src,photoId)}>{busy===key?"…":"✂ 切り取り・回転"}</button>{ph.crop&&ph.crop[key]&&<button type="button" onClick={()=>undoCrop(key)}>元に戻す</button>}</span>;
-  const band=ph.band||[]; const togBand=(id)=>{ if(band.indexOf(id)>=0) set({band:band.filter(x=>x!==id)}); else { if(band.length>=4){ setMsg("時間帯の写真は4枚までです（各時間帯に1枚）"); return; } set({band:band.concat([id])}); } };
+  const band=ph.band||[]; const togBand=(id)=>{ if(band.indexOf(id)>=0) set({band:band.filter(x=>x!==id)}); else { if(band.length>=8){ setMsg("時間帯の写真は8枚までです（各時間帯に2枚まで）"); return; } set({band:band.concat([id])}); } };
   const hm=(ts)=>{ const d=new Date(ts); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); };
   const tile=(on,src,label,onClick,key)=><button type="button" className={"ns-ph-i"+(on?" on":"")} onClick={onClick}><img src={src} alt=""/>{on&&<b>✓</b>}{label&&<em className="nsp-tm">{label}</em>}{ph.crop&&ph.crop[key]&&<em className="nsp-cr">✂</em>}</button>;
   return <div className="nsp">
-    {mode==="lite"&&<><div className="ns-ph-t">時間帯の写真（4つの時間帯に各1枚・最大4枚・選んだ順は関係なし）</div>
+    {mode==="lite"&&<><div className="ns-ph-t">時間帯の写真（4つの時間帯に各2枚まで・最大8枚・選んだ順は関係なし）</div>
       {dayPhotos.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の「{user}」さんの写真はありません（記録タブの📷で撮った写真が出ます）。</p>:<div className="ns-ph-g">{dayPhotos.map(p=><React.Fragment key={p.id}>{tile(band.indexOf(p.id)>=0,thumbOf("rec:"+p.id,p.thumb),hm(p.ts),()=>togBand(p.id),"rec:"+p.id)}</React.Fragment>)}</div>}
-      {band.length>0&&<div className="nsp-sel">{dayPhotos.filter(p=>band.indexOf(p.id)>=0).map(p=><div key={p.id} className="nsp-row"><img src={thumbOf("rec:"+p.id,p.thumb)} alt=""/><span>{hm(p.ts)} の写真</span>{cropBtns("rec:"+p.id,p.thumb,p.id)}</div>)}<p className="tiny" style={{margin:"2px 0 0"}}>写真は撮った時刻の時間帯の欄の下に入ります。写真がある欄は記録が少なめになり、ほかの欄に自動で振り分けます。</p></div>}</>}
+      {band.length>0&&<div className="nsp-sel">{dayPhotos.filter(p=>band.indexOf(p.id)>=0).map(p=><div key={p.id} className="nsp-row"><img src={thumbOf("rec:"+p.id,p.thumb)} alt=""/><span>{hm(p.ts)} の写真</span>{cropBtns("rec:"+p.id,p.thumb,p.id)}</div>)}<p className="tiny" style={{margin:"2px 0 0"}}>写真は撮った時刻の時間帯の欄の下に、左詰めで横に並びます（1つの欄に2枚まで）。写真がある欄は記録が少なめになり、ほかの欄に自動で振り分けます。</p></div>}</>}
     {mode!=="lite"&&<><div className="ns-ph-t">その日のご様子写真（1枚）</div>
       {dayPhotos.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の「{user}」さんの写真はありません（記録タブの📷で撮った写真が出ます）。</p>:<div className="ns-ph-g"><button type="button" className={"ns-ph-x"+(!ph.day?" on":"")} onClick={()=>set({day:""})}>なし</button>{dayPhotos.map(p=><React.Fragment key={p.id}>{tile(ph.day===p.id,thumbOf("rec:"+p.id,p.thumb),hm(p.ts),()=>set({day:p.id}),"rec:"+p.id)}</React.Fragment>)}</div>}
       {ph.day&&dayPhotos.some(p=>p.id===ph.day)&&<div className="nsp-sel"><div className="nsp-row"><img src={thumbOf("rec:"+ph.day,(dayPhotos.find(p=>p.id===ph.day)||{}).thumb)} alt=""/><span>選んだ写真</span>{cropBtns("rec:"+ph.day,"",ph.day)}</div></div>}</>}
@@ -1813,7 +1813,7 @@ function Nisshi({me,data,persist}){
     {user&&<div className="noai-box no-print">
       <div className="noai-h">📄 AIを使わないExcel出力 <span>（記録から自動で埋めます）</span></div>
       <div className="noai-forms">{[["lite","試しのフォーム","細かい内容なし・時間帯ごと・写真なし"],["normal","いつものひな形","使用中のひな形（Ver15など）"]].map(([v,l,d])=><button key={v} className={"noai-f"+(noAiForm===v?" on":"")} onClick={()=>{ setNoAiForm(v); try{ localStorage.setItem("mizuho_noai_form",v); }catch(e){} }}><b>{l}</b><small>{d}</small></button>)}</div>
-      <p className="tiny" style={{margin:"4px 0 6px"}}>バイタル・排泄・投薬・担当職員・活動記録・食事メニュー・次回利用予定日を入れます。{noAiForm==="lite"?"活動記録は記録ボタンの項目だけ（細かい文は入れません）。食事の写真は自動で入り、時間帯の写真は下で選んだもの（各時間帯1枚まで）が入ります。担当職員はその日に入った全員と勤務（夕勤・夜勤など）を入れます。":"活動記録は細かい内容も入れます。"}「利用のご様子」は、下の日誌フォームに書いてあればそれを入れ、なければ空欄（手書き用）になります。</p>
+      <p className="tiny" style={{margin:"4px 0 6px"}}>バイタル・排泄・投薬・担当職員・活動記録・食事メニュー・次回利用予定日を入れます。{noAiForm==="lite"?"活動記録は記録ボタンの項目だけ（細かい文は入れません）。食事の写真は自動で入り、時間帯の写真は下で選んだもの（各時間帯2枚まで）が入ります。担当職員はその日に入った全員と勤務（夕勤・夜勤など）を入れます。":"活動記録は細かい内容も入れます。"}「利用のご様子」は、下の日誌フォームに書いてあればそれを入れ、なければ空欄（手書き用）になります。</p>
       <details className="nsp-wrap" open><summary>📷 Excelに入れる写真{(()=>{ const ph=nsPhOf(data,date,user); const n=noAiForm==="lite"?(ph.band||[]).length:(ph.day?1:0); return "（"+(noAiForm==="lite"?"時間帯 "+n+"枚":"ご様子 "+n+"枚")+"・食事は自動）"; })()}</summary><NsPhotoPicker data={data} persist={persist} date={date} user={user} dayPhotos={dayPhotos} mCands={mCands} mode={noAiForm==="lite"?"lite":"normal"}/></details>
       <div className="n-actions" style={{marginTop:4}}>
         <Btn kind="ghost2" onClick={()=>setNoAiPv(true)}>👁 プレビュー</Btn>
@@ -3188,7 +3188,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.220〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.221〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
