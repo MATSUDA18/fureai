@@ -158,6 +158,8 @@ export function fmtNextVisit(s: string): string { if (!s) return ""; const d = n
 
 // 試しのフォームの時間帯の欄に入れる写真の高さ（pt）
 const BAND_PH = 96;
+// 写真を置くときの列幅→ピクセル（ひな形の標準書体 游ゴシック12pt では、列幅1あたり約9ピクセル）
+const PXW = 9;
 export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null; dinner?: string | null; breakfast?: string | null; band?: { data: string; ts: string }[] }) {
   const mm = mergeMap(ws); const marks = scanMarkers(ws);
   const colW = (n: number) => { const w = ws.getColumn(n).width; return (w && w > 0) ? w : 8.43; };
@@ -369,7 +371,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   });
   if (matome && appear) matome.cell.font = Object.assign({}, matome.cell.font || {}, { size: L.mFs });
   if (nameMark && refFs) { const nc = ws.getCell(nameMark.r, nameMark.c); const nf = nc.font || {}; const want = Math.round(refFs * 1.2); if (!nf.size || nf.size < want) nc.font = Object.assign({}, nf, { size: want }); }
-  const cpx = (c: number) => Math.round(colW(c) * 7 + 5); const rpx = (r: number) => (ws.getRow(r).height || 15) * 4 / 3;
+  const cpx = (c: number) => Math.round(colW(c) * PXW + 5); const rpx = (r: number) => (ws.getRow(r).height || 15) * 4 / 3;
   const placed: any[] = [];
   for (const job of imgJobs) {
     const m = String(job.data).match(/^data:image\/(png|jpe?g|gif);base64,(.*)$/); if (!m) continue;
@@ -383,7 +385,8 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     const s = Math.min(w / sz.w, h / sz.h); const dw = sz.w * s, dh = sz.h * s; const x = x0 + (w - dw) / 2, y = y0 + (h - dh) / 2;
     const anchor = (px: number, py: number) => { let c = g.c1, xx = px; while (c < g.c2 && xx > cpx(c)) { xx -= cpx(c); c++; } let r = g.r1, yy = py; while (r < g.r2 && yy > rpx(r)) { yy -= rpx(r); r++; } return { nativeCol: c - 1, nativeColOff: Math.round(Math.max(0, xx) * 9525), nativeRow: r - 1, nativeRowOff: Math.round(Math.max(0, yy) * 9525) }; };
     const id = wb.addImage({ base64: job.data, extension: ext });
-    const tl = anchor(x, y), br = anchor(x + dw, y + dh); ws.addImage(id, { tl, br, editAs: "oneCell" }); placed.push({ kind: job.kind, tl, br });
+    // ver.219: 左上の位置と「写真の大きさ（ピクセル）」で置く。列の幅がパソコンによって違っても、写真の縦横の比率がくずれない
+    const tl = anchor(x, y); const size = { width: Math.round(dw), height: Math.round(dh) }; ws.addImage(id, { tl, ext: size, editAs: "oneCell" }); placed.push({ kind: job.kind, tl, ext: size });
   }
   return { markers: [...names], placed, fit: { budget: Math.round(budget), total: Math.round(L.total), level: lv, refFs, actFont: aFs, matomeFont: L.mFs, menuFont: L.menuFs } };
 }

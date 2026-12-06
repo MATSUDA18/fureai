@@ -3187,7 +3187,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.218〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.219〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4222,12 +4222,14 @@ let _exjsP=null;
 function loadExcelJS(){ if(window.ExcelJS) return Promise.resolve(window.ExcelJS); if(_exjsP) return _exjsP; const urls=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"]; _exjsP=new Promise((res,rej)=>{ let i=0; const next=()=>{ if(window.ExcelJS){ res(window.ExcelJS); return; } if(i>=urls.length){ _exjsP=null; rej(new Error("表示用の部品を読み込めませんでした")); return; } const sc=document.createElement("script"); sc.src=urls[i++]; sc.async=true; sc.onload=()=>{ if(window.ExcelJS) res(window.ExcelJS); else next(); }; sc.onerror=next; document.head.appendChild(sc); }; next(); }); return _exjsP; }
 const _argb=(c)=>{ if(!c||!c.argb) return ""; const a=String(c.argb); return a.length>=6?("#"+a.slice(-6)):""; };
 const _bd=(b)=>{ if(!b||!b.style) return ""; const col=_argb(b.color)||"#000"; const m={thin:"1px solid",hair:"1px solid",medium:"2px solid",thick:"3px solid",dotted:"1px dotted",dashed:"1px dashed",mediumDashed:"2px dashed",dashDot:"1px dashed",mediumDashDot:"2px dashed",dashDotDot:"1px dotted",slantDashDot:"2px dashed",double:"3px double"}; return (m[b.style]||"1px solid")+" "+(b.style==="hair"?"#999":col); };
+/* ver.219: 列幅→ピクセル。ひな形の標準書体（游ゴシック12pt）のExcelでは列幅1あたり約9ピクセル。7で計算すると横が狭く、縦長に見えていた */
+const XL_PXW=9;
 async function xlsxModel(buf){
   const EX=await loadExcelJS(); const wb=new EX.Workbook(); await wb.xlsx.load(buf); const ws=wb.worksheets[0]; if(!ws) throw new Error("シートがありません");
   let r1=1,c1=1,r2=ws.rowCount||ws.actualRowCount||1,c2=ws.columnCount||ws.actualColumnCount||1;
   const pa=ws.pageSetup&&ws.pageSetup.printArea; if(pa){ const m=String(pa).split(",")[0].replace(/\$/g,"").replace(/^.*!/,"").match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); if(m){ c1=_colN(m[1]); r1=+m[2]; c2=_colN(m[3]); r2=+m[4]; } }
   const dW=(ws.properties&&ws.properties.defaultColWidth)||8.43, dH=(ws.properties&&ws.properties.defaultRowHeight)||15;
-  const cols=[]; for(let c=c1;c<=c2;c++){ const col=ws.getColumn(c); cols.push(col&&col.hidden?0:Math.round(((col&&col.width)||dW)*7+5)); }
+  const cols=[]; for(let c=c1;c<=c2;c++){ const col=ws.getColumn(c); cols.push(col&&col.hidden?0:Math.round(((col&&col.width)||dW)*XL_PXW+5)); }
   const rows=[]; for(let r=r1;r<=r2;r++){ const row=ws.getRow(r); rows.push(row&&row.hidden?0:Math.round(((row&&row.height)||dH)*4/3)); }
   const merges=((ws.model&&ws.model.merges)||[]).map(x=>{ const [a,b]=String(x).split(":"); const A=_addr(a), B=_addr(b||a); return A&&B?{r1:A.r,c1:A.c,r2:B.r,c2:B.c}:null; }).filter(Boolean);
   const cells={};
@@ -4261,7 +4263,7 @@ function XlRealView({m}){
       <div style={{width:totW*sc,height:Math.max(totH,paperH||0)*sc,position:"relative"}}>
         <div ref={paperRef} className="xpv-paper xr" style={{width:totW,position:"absolute",left:0,top:0,transform:"scale("+sc+")",transformOrigin:"top left",padding:8}}>
           <table ref={tblRef} className="xr-t" style={{width:m.cols.reduce((a,b)=>a+b,0)}}><colgroup>{m.cols.map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup><tbody>{trs}</tbody></table>
-          {(m.images||[]).map((im,i)=>{ const y1=imgY(im.a1,8+im.y); const y2=im.a2?imgY(im.a2,8+im.y+im.h):y1+im.h; return <img key={i} src={im.url} alt="" style={{position:"absolute",left:8+im.x,top:y1,width:im.w,height:Math.max(4,y2-y1),objectFit:"fill"}}/>; })}
+          {(m.images||[]).map((im,i)=>{ const y1=imgY(im.a1,8+im.y); const y2=im.a2?imgY(im.a2,8+im.y+im.h):y1+im.h; return <img key={i} src={im.url} alt="" style={{position:"absolute",left:8+im.x,top:y1,width:im.w,height:Math.max(4,y2-y1),objectFit:im.a2?"contain":"fill"}}/>; })}
         </div>
       </div>
     </div>
