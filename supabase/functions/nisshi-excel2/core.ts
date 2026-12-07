@@ -163,6 +163,10 @@ export function fmtNextVisit(s: string): string { if (!s) return ""; const d = n
 const BAND_PH = 108; // ver.229: 以前（96pt）の1.12倍。これより小さくしない
 // 写真を置くときの列幅→ピクセル（ひな形の標準書体 游ゴシック12pt では、列幅1あたり約9ピクセル）
 const PXW = 9;
+// ver.235: 時間帯の欄の写真は1枚ずつ縦に積む。1枚の大きさは以前（欄の半分の幅・高さ108pt）の1.2倍の枠に収める
+const BAND_BOX_W = 164, BAND_BOX_H = 173; // px
+function dimsOf(data: string): { w: number; h: number } { const m = String(data).match(/^data:image\/(png|jpe?g|gif);base64,(.*)$/); if (!m) return { w: 4, h: 3 }; try { const d = imgSize(b64ToBytes(m[2].slice(0, 400000))); return d.w && d.h ? d : { w: 4, h: 3 }; } catch (_e) { return { w: 4, h: 3 }; } }
+function bandPhotoPx(data: string, colPx: number): { w: number; h: number } { const d = dimsOf(data); const bw = Math.min(BAND_BOX_W, colPx - 10); const s = Math.min(bw / d.w, BAND_BOX_H / d.h); return { w: Math.round(d.w * s), h: Math.round(d.h * s) }; }
 // ver.230: 写真の横は狭い幅、写真より下は欄いっぱいの幅で折り返す（試しのフォームの食事欄）
 export function wrapAround(text: string, narrowUnits: number, fullUnits: number, fontSize: number, div: number, narrowLines: number): string {
   const per = (u: number) => Math.max(4, (u / div) * (11 / fontSize)); const out: string[] = [];
@@ -196,11 +200,11 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const baseH: Record<number, number> = {}; const tH = (r: number) => (baseH[r] ?? (baseH[r] = ws.getRow(r).height || 18));
   const actJobs: { r: number; cell: any; titleW: number; dCell: any; dW: number; nar: boolean; content: string; titleStr: string; base: number; lines: string[]; hour: number }[] = [];
   const menuJobs: { cell: any; g: Rng; label: string; body: string; eat: string; inBox: boolean; photoW: number; textUnits: number; base: number; nm: string; color: any }[] = [];
-  const imgJobs: { g: Rng; data: string; kind: "full" | "right" | "belowLabel" | "bottom"; w?: number; slot?: number }[] = [];
+  const imgJobs: { g: Rng; data: string; kind: "full" | "right" | "belowLabel" | "bottom"; w?: number; slot?: number; bh?: number; off?: number; tot?: number }[] = [];
   let matome: { g: Rng; cell: any } | null = null;
   const blockMode = names.has("活動記録"); let block: { g: Rng; cell: any } | null = null;
   // 試しのフォーム：活動記録を時間帯（夕方・夜・深夜・朝）の欄に分けて、1行1件で縦に並べる
-  const bandJobs: { g: Rng; cell: any; idx: number; text: string; photos: string[] }[] = [];
+  const bandJobs: { g: Rng; cell: any; idx: number; text: string; photos: string[]; phPx: { w: number; h: number }[]; photoPt: number }[] = [];
   const bandHdr: { idx: number; cell: any }[] = [];
   // 記録を時刻順のまま、4つの欄の長さがそろうように分ける（見出しはその欄の最初〜最後の時刻）
   const bandAll: string[] = marks.some((m) => /^活動帯\d$/.test(m.name)) ? programEntries(f.program).map((e) => { const m = e.line.match(/^(\d{1,2})[:：](\d{2})\s*([\s\S]*)$/); return m ? (parseInt(m[1], 10) + ":" + m[2] + " " + m[3].trim()) : e.line; }) : [];
@@ -209,7 +213,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     const cell = ws.getCell(it.r, it.c); const first = it.names[0].name; const only = it.names.length === 1 && it.raw.trim() === it.raw.match(/\{\{[^{}]*\}\}/)![0];
     if (first === "活動記録" && only) { block = { g: rngOf(it.r, it.c), cell }; continue; }
     const bm = first.match(/^活動帯(\d)$/);
-    if (bm && only) { const g = rngOf(it.r, it.c); const idx = parseInt(bm[1], 10); bandJobs.push({ g, cell, idx, text: "", photos: [] }); for (let r = g.r1; r <= g.r2; r++) tH(r); continue; }
+    if (bm && only) { const g = rngOf(it.r, it.c); const idx = parseInt(bm[1], 10); bandJobs.push({ g, cell, idx, text: "", photos: [], phPx: [], photoPt: 0 }); for (let r = g.r1; r <= g.r2; r++) tH(r); continue; }
     const bh = first.match(/^帯見出し(\d)$/);
     if (bh && only) { bandHdr.push({ idx: parseInt(bh[1], 10), cell }); continue; }
     const act = first.match(/^活動(\d{1,2})$/);
@@ -279,19 +283,20 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     // 時間帯の写真（各欄に2枚まで・欄の下に左詰めで横に並べる）。写真は撮った時刻の位置に入れ、写真のある欄は「写真の高さぶん」記録を少なくして、欄の長さがそろうように分ける
     const rel = (t: string) => { const m = String(t || "").match(/(\d{1,2})[:：](\d{2})/); if (!m) return -1; return ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) - 12 * 60 + 1440) % 1440; };
     const photos = (imgs.band || []).filter((p) => p && p.data).slice(0, K * 2).map((p) => ({ data: p.data, r: rel(p.ts), ts: p.ts })).sort((x, y) => x.r - y.r);
-    const phLines = Math.ceil((ph + 8) / (fs0 * LH_LITE));
+    let colPx = 9999; for (const j of bandJobs) { let px = 0; for (let c = j.g.c1; c <= j.g.c2; c++) px += colW(c) * 8 + 5; colPx = Math.min(colPx, px); }
+    const phW = (d: string) => Math.ceil((bandPhotoPx(d, colPx).h * 0.75 + 6) / (fs0 * LH_LITE)); // 写真1枚ぶんの行数
     type It = { t: string; w: number; ph?: string; ts?: string };
     const items: It[] = []; let pi = 0;
-    src.forEach((t) => { const r = rel(t); while (pi < photos.length && photos[pi].r >= 0 && r >= 0 && photos[pi].r < r) { items.push({ t: "", w: 0, ph: photos[pi].data, ts: photos[pi].ts }); pi++; } items.push({ t, w: wrapLines(t, bw, fs0, DIV_WIDE) }); });
-    while (pi < photos.length) { items.push({ t: "", w: 0, ph: photos[pi].data, ts: photos[pi].ts }); pi++; }
+    src.forEach((t) => { const r = rel(t); while (pi < photos.length && photos[pi].r >= 0 && r >= 0 && photos[pi].r < r) { items.push({ t: "", w: phW(photos[pi].data), ph: photos[pi].data, ts: photos[pi].ts }); pi++; } items.push({ t, w: wrapLines(t, bw, fs0, DIV_WIDE) }); });
+    while (pi < photos.length) { items.push({ t: "", w: phW(photos[pi].data), ph: photos[pi].data, ts: photos[pi].ts }); pi++; }
     const n = items.length;
-    const pre = [0], pc = [0]; items.forEach((it) => { pre.push(pre[pre.length - 1] + it.w); pc.push(pc[pc.length - 1] + (it.ph ? 1 : 0)); }); const sum = (a: number, b: number) => pre[b] - pre[a] + (pc[b] - pc[a] > 0 ? phLines : 0);
+    const pre = [0], pc = [0]; items.forEach((it) => { pre.push(pre[pre.length - 1] + it.w); pc.push(pc[pc.length - 1] + (it.ph ? 1 : 0)); }); const sum = (a: number, b: number) => pre[b] - pre[a];
     const INF = 1e9; const dp: number[][] = []; const cut: number[][] = [];
     for (let k = 0; k <= K; k++) { dp.push(new Array(n + 1).fill(INF)); cut.push(new Array(n + 1).fill(0)); }
     dp[0][0] = 0; for (let k = 1; k <= K; k++) for (let i = 0; i <= n; i++) for (let j = 0; j <= i; j++) { if (dp[k - 1][j] >= INF || pc[i] - pc[j] > 2) continue; const v = Math.max(dp[k - 1][j], sum(j, i)); if (v < dp[k][i]) { dp[k][i] = v; cut[k][i] = j; } }
     const parts: [number, number][] = []; let i = n; for (let k = K; k >= 1; k--) { const j = cut[k][i]; parts.unshift([j, i]); i = j; }
     const tm = (t: string) => { const m = t.match(/^(\d{1,2}:\d{2})/); return m ? m[1] : ""; };
-    bandJobs.forEach((j, x) => { const [a, b] = parts[x] || [0, 0]; const seg = items.slice(a, b); const ls = seg.filter((y) => !y.ph).map((y) => y.t); j.text = ls.join("\n"); j.photos = seg.filter((y) => y.ph).map((y) => y.ph as string);
+    bandJobs.forEach((j, x) => { const [a, b] = parts[x] || [0, 0]; const seg = items.slice(a, b); const ls = seg.filter((y) => !y.ph).map((y) => y.t); j.text = ls.join("\n"); j.photos = seg.filter((y) => y.ph).map((y) => y.ph as string); { let px = 0; for (let c = j.g.c1; c <= j.g.c2; c++) px += colW(c) * 8 + 5; j.phPx = j.photos.map((d) => bandPhotoPx(d, px)); j.photoPt = j.phPx.reduce((s2, q) => s2 + q.h * 0.75 + 6, 0) + 4; }
       const h = bandHdr.find((y) => y.idx === j.idx); if (h) { const ts = seg.map((y) => y.ph ? tm(String(y.ts || "")) : tm(y.t)).filter(Boolean); const t1 = ts[0] || "", t2 = ts[ts.length - 1] || ""; h.cell.value = ts.length ? (t1 + (t2 && t2 !== t1 ? "〜" + t2 : "")) : null; } });
   };
   buildBands(0, BAND_PH);
@@ -331,7 +336,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
       const g0 = bandJobs[0].g; const rows: number[] = []; for (let r = g0.r1; r <= g0.r2; r++) rows.push(r);
       rows.forEach((r) => { H[r] = LITE_BAND_H / rows.length; }); // 基本の高さ
       const box = LITE_BAND_H;
-      const need = Math.max(0, ...bandJobs.map((j) => (j.text ? Math.ceil(wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * 1.12) * aFs * LH_LITE + 8 : 0) /* 句読点の折り返しで行が増えるぶんの余裕 */ + (j.photos.length ? bandPh + 8 : 0)));
+      const need = Math.max(0, ...bandJobs.map((j) => (j.text ? Math.ceil(wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * 1.12) * aFs * LH_LITE + 8 : 0) /* 句読点の折り返しで行が増えるぶんの余裕 */ + (j.photos.length ? j.photoPt : 0)));
       bandNeed = need;
       if (need > box) { const add = (need - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
     }
@@ -410,7 +415,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   if (matome && appear) matome.cell.font = Object.assign({}, matome.cell.font || {}, { size: L.mFs });
   if (nameMark && refFs) { const nc = ws.getCell(nameMark.r, nameMark.c); const nf = nc.font || {}; const want = Math.round(refFs * 1.2); if (!nf.size || nf.size < want) nc.font = Object.assign({}, nf, { size: want }); }
   const cpx = (c: number) => Math.round(colW(c) * PXW + 5); const rpx = (r: number) => (ws.getRow(r).height || 15) * 4 / 3;
-  bandJobs.forEach((j) => { j.photos.forEach((d, k) => imgJobs.push({ g: j.g, data: d, kind: "bottom", slot: k })); });
+  bandJobs.forEach((j) => { const tot = j.phPx.reduce((s2, q) => s2 + q.h, 0) + 8 * Math.max(0, j.phPx.length - 1); let off = 0; j.photos.forEach((d, k) => { const q = j.phPx[k]; imgJobs.push({ g: j.g, data: d, kind: "bottom", slot: k, w: q.w, bh: q.h, off, tot }); off += q.h + 8; }); });
   const placed: any[] = [];
   for (const job of imgJobs) {
     const m = String(job.data).match(/^data:image\/(png|jpe?g|gif);base64,(.*)$/); if (!m) continue;
@@ -420,7 +425,8 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     if (job.kind === "right") { let W8 = 0; for (let c = g.c1; c <= g.c2; c++) W8 += colW(c) * 8 + 5; w = job.w || Math.round(W * 0.4); x0 = Math.min(W, W8) - w - 5; y0 = 5; h = H - 10; if (bandJobs.length) h = Math.min(h, 140); } /* 列幅が少し狭く表示されるパソコンでも隣の欄にかからないよう、1列8ピクセルで見積もった右端に合わせる */
     if (job.kind === "belowLabel") { y0 = 24; h = H - y0 - 4; }
     // 時間帯の欄の写真：欄の下に、左から2つの枠（左半分・右半分）に1枚ずつ。1枚だけのときも左半分に入れて左詰めにそろえる
-    if (job.kind === "bottom") { const ph = bandPh * 4 / 3; let Ws = 0; for (let c = g.c1; c <= g.c2; c++) Ws += colW(c) * 8 + 5; const sw = (Math.min(W, Ws) - 8 - 6) / 2; /* 列幅が少し狭く表示されるパソコンでも隣の欄にはみ出さないよう、1列あたり8ピクセルで見積もる */ x0 = 4 + (job.slot || 0) * (sw + 6); w = sw; y0 = Math.max(4, H - ph - 4); h = Math.min(ph, H - 8); }
+    // ver.235: 時間帯の欄の写真は、欄の下に左詰めで縦に積む（1枚ずつ以前の1.2倍の大きさ）
+    if (job.kind === "bottom") { w = job.w || 100; h = job.bh || 75; x0 = 4; y0 = Math.max(4, H - 4 - (job.tot || h) + (job.off || 0)); }
     if (w < 10 || h < 10 || !sz.w || !sz.h) continue;
     const s = Math.min(w / sz.w, h / sz.h); const dw = sz.w * s, dh = sz.h * s; const x = job.kind === "bottom" ? x0 : x0 + (w - dw) / 2, y = job.kind === "bottom" ? y0 : y0 + (h - dh) / 2;
     const anchor = (px: number, py: number) => { let c = g.c1, xx = px; while (c < g.c2 && xx > cpx(c)) { xx -= cpx(c); c++; } let r = g.r1, yy = py; while (r < g.r2 && yy > rpx(r)) { yy -= rpx(r); r++; } return { nativeCol: c - 1, nativeColOff: Math.round(Math.max(0, xx) * 9525), nativeRow: r - 1, nativeRowOff: Math.round(Math.max(0, yy) * 9525) }; };
