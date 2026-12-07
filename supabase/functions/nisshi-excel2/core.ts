@@ -96,6 +96,7 @@ export const KNOWN_MARKERS = ["利用者名", "利用日時", "測定時間1", "
   "活動16", "活動17", "活動18", "活動19", "活動20", "活動21", "活動22", "活動23", "活動0", "活動1", "活動2", "活動3", "活動4", "活動5", "活動6", "活動7", "活動8", "活動9",
   "活動記録", "活動帯1", "活動帯2", "活動帯3", "活動帯4", "帯見出し1", "帯見出し2", "帯見出し3", "帯見出し4", "夕食メニュー", "朝食メニュー", "夕食写真", "朝食写真", "ご様子", "次回利用予定日", "次回へのお願い", "写真", "記録者", "日付"];
 const DIV_NARROW = 1.75, DIV_WIDE = 1.9, DIV_MATOME = 1.9, LH = 1.9;
+const LH_LITE = 1.35; // ver.231: 試しのフォームの行の高さ（以前の見積もりの3/4。実際の印刷で欄に空白が多かったため）
 const LH_BLOCK = 1.8; // 1つにまとめた活動記録の欄は行数が多いので、游ゴシックの実際の行間（約1.7倍）に近い値で見積もる
 type Rng = { r1: number; c1: number; r2: number; c2: number };
 export function cellText(v: any): string {
@@ -145,12 +146,12 @@ function printRange(ws: any): Rng {
   return { c1: 1, r1: 1, c2: Math.max(1, ws.columnCount || 11), r2: Math.max(1, ws.rowCount || 50) };
 }
 // A4縦・幅いっぱいにしたとき、1ページに収まる行の高さの合計（pt）
-export function pageBudget(ws: any, colW: (n: number) => number): { budget: number; scale: number; pr: Rng } {
+export function pageBudget(ws: any, colW: (n: number) => number, pxw = 8): { budget: number; scale: number; pr: Rng } {
   const pr = printRange(ws); const m = (ws.pageSetup && ws.pageSetup.margins) || {};
   const L = m.left ?? 0.7, R = m.right ?? 0.7, T = m.top ?? 0.75, B = m.bottom ?? 0.75;
   const pw = (8.27 - L - R) * 72, ph = (11.69 - T - B) * 72;
   // 游ゴシック11ptの標準では、列幅1あたり約8ピクセル（Excelの「8.38＝72ピクセル」）
-  let sw = 0; for (let c = pr.c1; c <= pr.c2; c++) sw += (colW(c) * 8 + 5) * 0.75;
+  let sw = 0; for (let c = pr.c1; c <= pr.c2; c++) sw += (colW(c) * pxw + 5) * 0.75;
   const scale = Math.min(1, pw / Math.max(1, sw));
   return { budget: ph / scale, scale, pr };
 }
@@ -276,7 +277,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     // 時間帯の写真（各欄に2枚まで・欄の下に左詰めで横に並べる）。写真は撮った時刻の位置に入れ、写真のある欄は「写真の高さぶん」記録を少なくして、欄の長さがそろうように分ける
     const rel = (t: string) => { const m = String(t || "").match(/(\d{1,2})[:：](\d{2})/); if (!m) return -1; return ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) - 12 * 60 + 1440) % 1440; };
     const photos = (imgs.band || []).filter((p) => p && p.data).slice(0, K * 2).map((p) => ({ data: p.data, r: rel(p.ts), ts: p.ts })).sort((x, y) => x.r - y.r);
-    const phLines = Math.ceil((ph + 8) / (fs0 * LH_BLOCK));
+    const phLines = Math.ceil((ph + 8) / (fs0 * LH_LITE));
     type It = { t: string; w: number; ph?: string; ts?: string };
     const items: It[] = []; let pi = 0;
     src.forEach((t) => { const r = rel(t); while (pi < photos.length && photos[pi].r >= 0 && r >= 0 && photos[pi].r < r) { items.push({ t: "", w: 0, ph: photos[pi].data, ts: photos[pi].ts }); pi++; } items.push({ t, w: wrapLines(t, bw, fs0, DIV_WIDE) }); });
@@ -299,11 +300,11 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const actBase = Math.max(refFs || 0, blockMode ? blockBase : (actJobs.length ? Math.max(...actJobs.map((j) => j.base)) : 12));
   const mtBase = Math.max(refFs || 0, matome && matome.cell.font && matome.cell.font.size ? matome.cell.font.size : 14);
   const floorFs = refFs || 9;
-  const pb = pageBudget(ws, colW); const pr = pb.pr;
+  const pb = pageBudget(ws, colW, bandJobs.length ? PXW : 8); const pr = pb.pr; // 試しのフォームのひな形は標準の文字が游ゴシック12pt（列幅1あたり約9ピクセル）
   // 試しのフォームは、実際のExcelで2ページ目にはみ出さないよう少し余裕をとる
-  const budget = bandJobs.length ? pb.budget * 0.97 : pb.budget; // 試しのフォームは横幅をA4いっぱいのまま1ページに収める（少しだけ余裕）
+  const budget = bandJobs.length ? pb.budget * 0.95 : pb.budget; // 試しのフォームは横幅をA4いっぱいのまま1ページに収める（少しだけ余裕）
   // 食事欄の文章：試しのフォームは写真の横だけ狭く、写真より下は欄いっぱいで折り返す
-  const menuText = (mj: any, fs: number) => { if (!mj.inBox) return mj.body; if (!bandJobs.length) return hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE); const lhm = LH_BLOCK; const nl = Math.max(0, Math.ceil((105 + 8) / (fs * lhm))); /* 写真の下端に文字がかからないよう1行多めに狭くする */ return wrapAround(mj.body, mj.textUnits, widthOf(mj.g) - 1, fs, DIV_WIDE, nl); };
+  const menuText = (mj: any, fs: number) => { if (!mj.inBox) return mj.body; if (!bandJobs.length) return hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE); const lhm = LH_LITE; const nl = Math.max(0, Math.ceil((105 + 8) / (fs * lhm))); /* 写真の下端に文字がかからないよう1行多めに狭くする */ return wrapAround(mj.body, mj.textUnits, widthOf(mj.g) - 1, fs, DIV_WIDE, nl); };
   const layout = (aFs: number, mMin: number, level = 0) => {
     const H: Record<number, number> = {};
     for (const j of actJobs) {
@@ -326,15 +327,15 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     if (bandJobs.length) {
       const g0 = bandJobs[0].g; const rows: number[] = []; for (let r = g0.r1; r <= g0.r2; r++) rows.push(r);
       const box = rows.reduce((s, r) => s + (H[r] || tH(r)), 0);
-      const need = Math.max(0, ...bandJobs.map((j) => (j.text ? wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * aFs * LH_BLOCK + 8 : 0) + (j.photos.length ? bandPh + 8 : 0)));
+      const need = Math.max(0, ...bandJobs.map((j) => (j.text ? Math.ceil(wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * 1.12) * aFs * LH_LITE + 8 : 0) /* 句読点の折り返しで行が増えるぶんの余裕 */ + (j.photos.length ? bandPh + 8 : 0)));
       if (need > box) { const add = (need - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
     }
     const menuFs: number[] = [];
     for (const mj of menuJobs) {
       const rows: number[] = []; for (let r = mj.g.r1; r <= mj.g.r2; r++) rows.push(r);
       const box = rows.reduce((s, r) => s + (H[r] || tH(r)), 0);
-      const lhm = bandJobs.length ? LH_BLOCK : LH;
-      const need = (fs: number) => { if (bandJobs.length) { const bl = mj.body.trim() ? menuText(mj, fs).split("\n").length : 0; let n = (Math.max(refFs || 0, fs - 1)) * lhm + bl * fs * lhm + (mj.eat ? Math.max(refFs || 0, fs - 2) * lhm : 0) + 8; if (mj.inBox) n = Math.max(n, 115); return n; }
+      const lhm = bandJobs.length ? LH_LITE : LH;
+      const need = (fs: number) => { if (bandJobs.length) { const bl = mj.body.trim() ? menuText(mj, fs).split("\n").length : 0; let n = (Math.max(refFs || 0, fs - 1)) * lhm + bl * fs * lhm + (mj.eat ? Math.max(refFs || 0, fs - 2) * lhm : 0) + fs * lhm * 0.6 + 8; if (mj.inBox) n = Math.max(n, 115); return n; } /* 折り返しの見積もり違いで最後の行が切れないよう少し余裕 */
         const bl = mj.body.trim() ? wrapLines(mj.inBox ? hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE) : mj.body, mj.textUnits, fs, DIV_WIDE) : 0; let n = (fs - 1) * LH + bl * fs * LH + (mj.eat ? (fs - 2) * LH : 0) + 8; if (mj.inBox) n = Math.max(n, 82); return n; };
       const mFloor = bandJobs.length ? Math.min(refFs || 11, aFs) : Math.max(floorFs, 9, mj.base - 4); // 試しのフォームはバイタル記録と同じ大きさ（どうしても入らないときだけ時間帯の文字と一緒に少し小さく）
       let fs = mj.base; while (fs > mFloor && need(fs) > box) fs--;
@@ -348,7 +349,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
       if (needH > box) { const per = Math.round(needH / nrows); for (let r = g.r1; r <= g.r2; r++) H[r] = Math.max(H[r] || tH(r), per); }
     }
     // ver.230: 試しのフォームは、ご様子まとめの欄を文章の長さぴったりにする（空白をつくらない）
-    if (bandJobs.length && matome) { const g = matome.g; const nrows = g.r2 - g.r1 + 1; const lines = appear ? wrapLines(appear, widthOf(g), mFs, DIV_MATOME) : 2; const needH = Math.max(2, lines) * mFs * LH_BLOCK + 10; for (let r = g.r1; r <= g.r2; r++) H[r] = needH / nrows; }
+    if (bandJobs.length && matome) { const g = matome.g; const nrows = g.r2 - g.r1 + 1; const lines = appear ? wrapLines(appear, widthOf(g), mFs, DIV_MATOME) : 2; const needH = Math.max(2, lines) * mFs * LH_LITE + 8; for (let r = g.r1; r <= g.r2; r++) H[r] = needH / nrows; }
     let total = 0; for (let r = pr.r1; r <= pr.r2; r++) total += Math.min(240, H[r] ?? (ws.getRow(r).height || 15));
     return { H, menuFs, mFs, total, blockText };
   };
@@ -376,15 +377,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   }
   // 試しのフォーム：下に余った分は、ご様子まとめの欄を縦に広げてA4いっぱいにする（手書きでも書けるように）
   // ご様子の欄は空き全体の2/3まで、残りは上の行（利用日時・バイタル・排泄・投薬・担当職員・他利用者）の高さに回す
-  // ver.230: 試しのフォーム：下に余った分は、サービス内容の欄（6割）・食事欄（2割）・ご様子まとめ（2割、最大2行分）に分けて広げる
-  if (bandJobs.length && L.total < budget - 4) {
-    const avail = budget - 4 - L.total; const add = (r1: number, r2: number, amt: number) => { if (amt <= 0) return 0; const n = r2 - r1 + 1; for (let r = r1; r <= r2; r++) L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + amt / n); return amt; };
-    let used = 0;
-    if (matome) used += add(matome.g.r1, matome.g.r2, Math.min(avail * 0.2, 2 * L.mFs * LH_BLOCK));
-    if (menuJobs.length) used += add(menuJobs[0].g.r1, menuJobs[0].g.r2, avail * 0.2);
-    const g0 = bandJobs[0].g; used += add(g0.r1, g0.r2, avail - used);
-    L.total += used;
-  }
+  // ver.231: 余った分で欄を広げない（空白が多くなるため）。紙の下が少し空くだけにする
   Object.keys(L.H).forEach((k) => { const r = Number(k); ws.getRow(r).height = Math.min(240, Math.round(L.H[r] * 10) / 10); });
   for (const j of bandJobs) { const c = j.cell; c.value = j.text || null; const bf = c.font || {}; c.font = Object.assign({}, bf, { name: bf.name || "游ゴシック", size: aFs }); c.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; }
   for (const j of actJobs) { j.cell.value = j.titleStr || null; if (j.lines.length) j.dCell.value = j.content || null; const df = j.dCell.font || {}; if (j.content) j.dCell.font = Object.assign({}, df, { name: df.name || "游ゴシック", size: aFs }); if (j.titleStr) { const bf = j.cell.font || {}; j.cell.font = { name: bf.name || "游ゴシック", size: aFs, bold: bf.bold, italic: bf.italic, underline: bf.underline, color: bf.color }; } }
