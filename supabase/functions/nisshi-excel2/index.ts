@@ -96,7 +96,7 @@ serve(async (req) => {
     const band: { data: string; ts: string }[] = []; for (const p of (Array.isArray(f.bandPhotos) ? f.bandPhotos.slice(0, 8) : [])) { const d = await resolveImg(p); if (d) band.push({ data: d, ts: String((p && p.ts) || "") }); }
     const imgs = { day: await resolveImg(f.dayPhoto), dinner: await resolveImg(f.dinnerPhoto), breakfast: await resolveImg(f.breakfastPhoto), band };
     fillMarked(wb, ws, f, imgs);
-    ws.pageSetup = { ...(ws.pageSetup || {}), orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true } as any;
+    ws.pageSetup = { ...(ws.pageSetup || {}), orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: f.form === "lite" ? 1 : 0, horizontalCentered: true } as any; // 試しのフォームは必ず1ページに収める
     const out = await wb.xlsx.writeBuffer();
     return new Response(out, { headers: { ...cors, "Content-Type": XLSX_TYPE } });
   } catch (e) {
