@@ -1268,7 +1268,7 @@ function mealPhotoPick(cands,sel){ if(sel==="none") return null; const c=(sel&&s
 function nsPhOf(data,date,user){ return (((data&&data.nsPhotos)||{})[date]||{})[normName(user)]||{}; }
 function nsPhPatch(data,date,user,obj){ const all=Object.assign({},(data&&data.nsPhotos)||{}); const day=Object.assign({},all[date]||{}); const k=normName(user); day[k]=Object.assign({},day[k]||{},obj); if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsPhotos:all}; }
 function nsPhCropRef(ph,key){ const id=ph&&ph.crop&&ph.crop[key]; return id?{photoId:id}:null; }
-function nsMealOut(ph,cands,slot,legacySel){ const sel=(ph[slot]!==undefined?ph[slot]:legacySel)||"auto"; if(sel==="none") return null; const c=(sel!=="auto")?(cands.find(x=>x.key===sel)||null):(cands[0]||null); if(!c) return null; return nsPhCropRef(ph,c.key)||(c.photoId?{photoId:c.photoId}:{data:c.src}); }
+function nsMealOut(ph,cands,slot,legacySel){ const sel=(ph[slot]!==undefined?ph[slot]:legacySel)||"auto"; if(sel==="none") return null; const c=(sel!=="auto")?(cands.find(x=>x.key===sel)||null):(cands[0]||null); if(!c) return null; return nsPhCropRef(ph,slot+"|"+c.key)||(c.photoId?{photoId:c.photoId}:{data:c.src}); } /* ver.223: 切り取りは夕食(d)・朝食(b)で別々に保存（以前は「cal:0」が夕食・朝食で同じ名前になり、切り取った夕食の写真が朝食にも出ていた） */
 function nsBandOut(ph,dayPhotos){ return (ph.band||[]).slice(0,8).map(id=>dayPhotos.find(p=>p.id===id)).filter(Boolean).map(p=>{ const d=new Date(p.ts); return Object.assign({ts:d.getHours()+":"+String(d.getMinutes()).padStart(2,"0")},nsPhCropRef(ph,"rec:"+p.id)||{photoId:p.id}); }); }
 function nsDayOut(ph,legacyId){ const id=ph.day!==undefined?ph.day:legacyId; if(!id) return null; return nsPhCropRef(ph,"rec:"+id)||{photoId:id}; }
 function dataThumb(src,max){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const s=Math.min(1,(max||200)/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",0.6)); }; im.onerror=()=>res(""); im.src=src; }); }
@@ -1290,10 +1290,10 @@ function NsPhotoPicker({data,persist,date,user,dayPhotos,mCands,mode}){
     {mode!=="lite"&&<><div className="ns-ph-t">その日のご様子写真（1枚）</div>
       {dayPhotos.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の「{user}」さんの写真はありません（記録タブの📷で撮った写真が出ます）。</p>:<div className="ns-ph-g"><button type="button" className={"ns-ph-x"+(!ph.day?" on":"")} onClick={()=>set({day:""})}>なし</button>{dayPhotos.map(p=><React.Fragment key={p.id}>{tile(ph.day===p.id,thumbOf("rec:"+p.id,p.thumb),hm(p.ts),()=>set({day:p.id}),"rec:"+p.id)}</React.Fragment>)}</div>}
       {ph.day&&dayPhotos.some(p=>p.id===ph.day)&&<div className="nsp-sel"><div className="nsp-row"><img src={thumbOf("rec:"+ph.day,(dayPhotos.find(p=>p.id===ph.day)||{}).thumb)} alt=""/><span>選んだ写真</span>{cropBtns("rec:"+ph.day,"",ph.day)}</div></div>}</>}
-    {[["d","夕食の写真（夕食メニュー欄の右に入ります）"],["b","朝食の写真（朝食メニュー欄の右に入ります）"]].map(([k,lab])=>{ const cs=mCands[k]||[]; const sel=ph[k]||"auto"; const cur=sel==="auto"?(cs[0]&&cs[0].key):sel; const c=cs.find(x=>x.key===cur); return <div key={k}>
+    {[["d","夕食の写真（夕食メニュー欄の右に入ります）"],["b","朝食の写真（朝食メニュー欄の右に入ります）"]].map(([k,lab])=>{ const cs=mCands[k]||[]; const ck=(x)=>k+"|"+x; const sel=ph[k]||"auto"; const cur=sel==="auto"?(cs[0]&&cs[0].key):sel; const c=cs.find(x=>x.key===cur); return <div key={k}>
       <div className="ns-ph-t">{lab}</div>
-      {cs.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の写真はありません（食事記録カレンダー、または記録タブの「📷 食事」で撮った写真が自動で出ます）。</p>:<><div className="ns-ph-g"><button type="button" className={"ns-ph-x"+(sel==="none"?" on":"")} onClick={()=>set({[k]:"none"})}>なし</button>{cs.map(x=><React.Fragment key={x.key}>{tile(sel!=="none"&&cur===x.key,thumbOf(x.key,x.src),"",()=>set({[k]:x.key}),x.key)}</React.Fragment>)}</div>
-        {sel!=="none"&&c&&<div className="nsp-sel"><div className="nsp-row"><img src={thumbOf(c.key,c.src)} alt=""/><span>{sel==="auto"?"自動で選んだ写真":"選んだ写真"}</span>{cropBtns(c.key,c.photoId?"":c.src,c.photoId)}</div></div>}</>}
+      {cs.length===0?<p className="tiny" style={{margin:"2px 0 8px"}}>この日の写真はありません（食事記録カレンダー、または記録タブの「📷 食事」で撮った写真が自動で出ます）。</p>:<><div className="ns-ph-g"><button type="button" className={"ns-ph-x"+(sel==="none"?" on":"")} onClick={()=>set({[k]:"none"})}>なし</button>{cs.map(x=><React.Fragment key={x.key}>{tile(sel!=="none"&&cur===x.key,thumbOf(ck(x.key),x.src),"",()=>set({[k]:x.key}),ck(x.key))}</React.Fragment>)}</div>
+        {sel!=="none"&&c&&<div className="nsp-sel"><div className="nsp-row"><img src={thumbOf(ck(c.key),c.src)} alt=""/><span>{sel==="auto"?"自動で選んだ写真":"選んだ写真"}</span>{cropBtns(ck(c.key),c.photoId?"":c.src,c.photoId)}</div></div>}</>}
     </div>; })}
     {msg&&<p className="tiny" style={{color:"#B25E77",fontWeight:700,margin:"4px 0 0"}}>{msg}</p>}
     {crop&&<CropModal src={crop.src} onCancel={()=>setCrop(null)} onDone={doneCrop}/>}
@@ -3216,7 +3216,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.222〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.223〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
