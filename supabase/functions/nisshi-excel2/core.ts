@@ -160,6 +160,13 @@ export function fmtNextVisit(s: string): string { if (!s) return ""; const d = n
 const BAND_PH = 108; // ver.229: 以前（96pt）の1.12倍。これより小さくしない
 // 写真を置くときの列幅→ピクセル（ひな形の標準書体 游ゴシック12pt では、列幅1あたり約9ピクセル）
 const PXW = 9;
+// ver.230: 写真の横は狭い幅、写真より下は欄いっぱいの幅で折り返す（試しのフォームの食事欄）
+export function wrapAround(text: string, narrowUnits: number, fullUnits: number, fontSize: number, div: number, narrowLines: number): string {
+  const per = (u: number) => Math.max(4, (u / div) * (11 / fontSize)); const out: string[] = [];
+  let line = "", n = 0; const lim = () => per(out.length < narrowLines ? narrowUnits : fullUnits);
+  for (const ch of String(text)) { if (ch === "\n") { out.push(line); line = ""; n = 0; continue; } const w = dispLen(ch); if (n + w > lim() && line) { out.push(line); line = ""; n = 0; } line += ch; n += w; }
+  out.push(line); return out.join("\n");
+}
 export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null; dinner?: string | null; breakfast?: string | null; band?: { data: string; ts: string }[] }) {
   const mm = mergeMap(ws); const marks = scanMarkers(ws);
   const colW = (n: number) => { const w = ws.getColumn(n).width; return (w && w > 0) ? w : 8.43; };
@@ -263,8 +270,9 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     bandPh = ph; if (!bandJobs.length) return;
     bandJobs.sort((a, b) => a.idx - b.idx); const K = bandJobs.length;
     const bw = Math.min(...bandJobs.map((j) => widthOf(j.g))); const fs0 = Math.max(refFs || 0, 12);
-    const MAXL = [0, 0, 28, 18, 12][Math.min(4, level)] || 0;
-    const src = bandAll.filter((t) => !(level >= 1 && /^\d{1,2}:\d{2}\s*(トイレ（|内服|水分)/.test(t))).map((t) => { if (!MAXL) return t; const m = t.match(/^(\d{1,2}:\d{2})\s*([\s\S]*)$/); return m ? (m[1] + " " + shorten(m[2], MAXL)) : shorten(t, MAXL); });
+    const MAXL = [0, 0, 40, 28, 18][Math.min(4, level)] || 0;
+    // level1：上の欄と重なる記録を省き、「【目標：…】」の見出しを外す（内容は残す）
+    const src = bandAll.filter((t) => !(level >= 1 && /^\d{1,2}:\d{2}\s*(トイレ（|内服|水分)/.test(t))).map((t) => level >= 1 ? t.replace(/【目標[：:][^】]*】\s*/, "") : t).map((t) => { if (!MAXL) return t; const m = t.match(/^(\d{1,2}:\d{2})\s*([\s\S]*)$/); return m ? (m[1] + " " + shorten(m[2], MAXL)) : shorten(t, MAXL); });
     // 時間帯の写真（各欄に2枚まで・欄の下に左詰めで横に並べる）。写真は撮った時刻の位置に入れ、写真のある欄は「写真の高さぶん」記録を少なくして、欄の長さがそろうように分ける
     const rel = (t: string) => { const m = String(t || "").match(/(\d{1,2})[:：](\d{2})/); if (!m) return -1; return ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) - 12 * 60 + 1440) % 1440; };
     const photos = (imgs.band || []).filter((p) => p && p.data).slice(0, K * 2).map((p) => ({ data: p.data, r: rel(p.ts), ts: p.ts })).sort((x, y) => x.r - y.r);
@@ -293,7 +301,9 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const floorFs = refFs || 9;
   const pb = pageBudget(ws, colW); const pr = pb.pr;
   // 試しのフォームは、実際のExcelで2ページ目にはみ出さないよう少し余裕をとる
-  const budget = bandJobs.length ? pb.budget * 0.92 : pb.budget;
+  const budget = bandJobs.length ? pb.budget * 0.97 : pb.budget; // 試しのフォームは横幅をA4いっぱいのまま1ページに収める（少しだけ余裕）
+  // 食事欄の文章：試しのフォームは写真の横だけ狭く、写真より下は欄いっぱいで折り返す
+  const menuText = (mj: any, fs: number) => { if (!mj.inBox) return mj.body; if (!bandJobs.length) return hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE); const lhm = LH_BLOCK; const nl = Math.max(0, Math.ceil((105 + 8) / (fs * lhm))); /* 写真の下端に文字がかからないよう1行多めに狭くする */ return wrapAround(mj.body, mj.textUnits, widthOf(mj.g) - 1, fs, DIV_WIDE, nl); };
   const layout = (aFs: number, mMin: number, level = 0) => {
     const H: Record<number, number> = {};
     for (const j of actJobs) {
@@ -323,8 +333,10 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     for (const mj of menuJobs) {
       const rows: number[] = []; for (let r = mj.g.r1; r <= mj.g.r2; r++) rows.push(r);
       const box = rows.reduce((s, r) => s + (H[r] || tH(r)), 0);
-      const need = (fs: number) => { const bl = mj.body.trim() ? wrapLines(mj.inBox ? hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE) : mj.body, mj.textUnits, fs, DIV_WIDE) : 0; let n = (fs - 1) * LH + bl * fs * LH + (mj.eat ? (fs - 2) * LH : 0) + 8; if (mj.inBox) n = Math.max(n, bandJobs.length ? 115 : 82); return n; }; // 試しのフォームは写真を以前の1.12倍の高さで入れる
-      const mFloor = bandJobs.length ? (refFs || 11) : Math.max(floorFs, 9, mj.base - 4); // 試しのフォームはバイタル記録と同じ大きさより小さくしない
+      const lhm = bandJobs.length ? LH_BLOCK : LH;
+      const need = (fs: number) => { if (bandJobs.length) { const bl = mj.body.trim() ? menuText(mj, fs).split("\n").length : 0; let n = (Math.max(refFs || 0, fs - 1)) * lhm + bl * fs * lhm + (mj.eat ? Math.max(refFs || 0, fs - 2) * lhm : 0) + 8; if (mj.inBox) n = Math.max(n, 115); return n; }
+        const bl = mj.body.trim() ? wrapLines(mj.inBox ? hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE) : mj.body, mj.textUnits, fs, DIV_WIDE) : 0; let n = (fs - 1) * LH + bl * fs * LH + (mj.eat ? (fs - 2) * LH : 0) + 8; if (mj.inBox) n = Math.max(n, 82); return n; };
+      const mFloor = bandJobs.length ? Math.min(refFs || 11, aFs) : Math.max(floorFs, 9, mj.base - 4); // 試しのフォームはバイタル記録と同じ大きさ（どうしても入らないときだけ時間帯の文字と一緒に少し小さく）
       let fs = mj.base; while (fs > mFloor && need(fs) > box) fs--;
       menuFs.push(fs); const n = need(fs); if (n > box) { const add = (n - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
     }
@@ -335,6 +347,8 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
       const needH = wrapLines(appear, wB, mFs, DIV_MATOME) * mFs * LH + 8;
       if (needH > box) { const per = Math.round(needH / nrows); for (let r = g.r1; r <= g.r2; r++) H[r] = Math.max(H[r] || tH(r), per); }
     }
+    // ver.230: 試しのフォームは、ご様子まとめの欄を文章の長さぴったりにする（空白をつくらない）
+    if (bandJobs.length && matome) { const g = matome.g; const nrows = g.r2 - g.r1 + 1; const lines = appear ? wrapLines(appear, widthOf(g), mFs, DIV_MATOME) : 2; const needH = Math.max(2, lines) * mFs * LH_BLOCK + 10; for (let r = g.r1; r <= g.r2; r++) H[r] = needH / nrows; }
     let total = 0; for (let r = pr.r1; r <= pr.r2; r++) total += Math.min(240, H[r] ?? (ws.getRow(r).height || 15));
     return { H, menuFs, mFs, total, blockText };
   };
@@ -343,8 +357,11 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   while (L.total > budget && aFs > aMin) { aFs--; L = layout(aFs, mMin, lv); }
   // 試しのフォーム：文字も写真も小さくせず、重なる記録を省く→1件を短く、の順で1ページに収める
   // （ご様子まとめの欄に空きがあれば、記録を短くする前にその空きを使う。下の「欄を詰める」処理で吸収できる分は詰めてよい）
-  const mSlack = (LL: any) => { if (!matome) return 0; const g = matome.g; let box = 0; for (let r = g.r1; r <= g.r2; r++) box += (LL.H[r] ?? tH(r)); const need = Math.max(appear ? wrapLines(appear, widthOf(g), LL.mFs, DIV_MATOME) * LL.mFs * LH + 8 : 2 * mtBase * LH, 130); return Math.max(0, box - need); };
-  if (bandJobs.length && L.total > budget) { for (const [bl, ph] of [[1, BAND_PH], [2, BAND_PH], [3, BAND_PH], [4, BAND_PH]] as [number, number][]) { if (L.total - budget <= mSlack(L)) break; buildBands(bl, ph); lv = bl; L = layout(aFs, mMin, lv); if (L.total <= budget) break; } }
+  const mSlack = (LL: any) => { if (!matome) return 0; const g = matome.g; let box = 0; for (let r = g.r1; r <= g.r2; r++) box += (LL.H[r] ?? tH(r)); const need = appear ? wrapLines(appear, widthOf(g), LL.mFs, DIV_MATOME) * LL.mFs * LH + 8 : 2 * mtBase * LH; return bandJobs.length ? 0 : Math.max(0, box - need); };
+  // ver.230: 順番 ①重なる記録と【目標】見出しを外す ②長い記録を短く(40字) ③文字を17→16pt ④さらに短く(28→18字) ⑤15pt
+  if (bandJobs.length && L.total > budget) { const base = aFs; for (const [bl, df] of [[1, 0], [2, 0], [2, 1], [2, 2], [3, 2], [4, 2], [4, 3]] as [number, number][]) { if (bl !== lv) buildBands(bl, BAND_PH); lv = bl; aFs = base - df; L = layout(aFs, mMin, lv); if (L.total <= budget) break; } }
+  // それでも入らないときだけ、時間帯と食事の文字を少しずつ小さくする（最小15pt）。用紙全体を縮めて横幅が狭くなるのを防ぐ
+  if (bandJobs.length) { while (L.total > budget && aFs > 15) { aFs--; L = layout(aFs, mMin, lv); } }
   if (L.total > budget && !refFs && mMin > 10) { mMin = Math.max(10, mtBase - 4); L = layout(aFs, mMin, lv); }
   if (bandJobs.length) { /* 上で処理済み */ }
   else if (L.total > budget && blockMode) { lv = 1; L = layout(aFs, mMin, 1); if (L.total > budget) { lv = 2; L = layout(aFs, mMin, 2); } }
@@ -353,19 +370,20 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   if (L.total > budget && matome) {
     const g = matome.g; const rows: number[] = []; for (let r = g.r1; r <= g.r2; r++) rows.push(r);
     const box = rows.reduce((s2, r) => s2 + (L.H[r] ?? tH(r)), 0);
-    const need = Math.max(appear ? wrapLines(appear, widthOf(g), L.mFs, DIV_MATOME) * L.mFs * LH + 8 : 2 * mtBase * LH, bandJobs.length ? 130 : 0);
+    const need = Math.max(appear ? wrapLines(appear, widthOf(g), L.mFs, DIV_MATOME) * L.mFs * LH + 8 : 2 * mtBase * LH, 0);
     const cut = Math.min(L.total - budget, box - Math.max(need, 2 * L.mFs * LH + 8));
     if (cut > 0) { rows.forEach((r) => { const h = L.H[r] ?? tH(r); L.H[r] = Math.max(8, h - cut * h / box); }); L.total -= cut; }
   }
   // 試しのフォーム：下に余った分は、ご様子まとめの欄を縦に広げてA4いっぱいにする（手書きでも書けるように）
   // ご様子の欄は空き全体の2/3まで、残りは上の行（利用日時・バイタル・排泄・投薬・担当職員・他利用者）の高さに回す
-  if (bandJobs.length && matome && L.total < budget - 4) {
-    const g = matome.g; const rows: number[] = []; for (let r = g.r1; r <= g.r2; r++) rows.push(r);
-    const box = rows.reduce((s2, r) => s2 + (L.H[r] ?? tH(r)), 0); const avail = box + (budget - 4 - L.total);
-    const mt = Math.max(box, avail * 2 / 3); rows.forEach((r) => { L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + (mt - box) / rows.length); });
-    const hdrRows = [...new Set(marks.filter((m) => ["利用日時", "測定時間1", "測定時間2", "排尿", "排便", "投薬", "担当職員", "他利用者"].includes(m.name)).map((m) => m.r))];
-    const rest = avail - mt; if (rest > 0 && hdrRows.length) hdrRows.forEach((r) => { L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + rest / hdrRows.length); });
-    L.total = budget - 4;
+  // ver.230: 試しのフォーム：下に余った分は、サービス内容の欄（6割）・食事欄（2割）・ご様子まとめ（2割、最大2行分）に分けて広げる
+  if (bandJobs.length && L.total < budget - 4) {
+    const avail = budget - 4 - L.total; const add = (r1: number, r2: number, amt: number) => { if (amt <= 0) return 0; const n = r2 - r1 + 1; for (let r = r1; r <= r2; r++) L.H[r] = Math.min(240, (L.H[r] ?? tH(r)) + amt / n); return amt; };
+    let used = 0;
+    if (matome) used += add(matome.g.r1, matome.g.r2, Math.min(avail * 0.2, 2 * L.mFs * LH_BLOCK));
+    if (menuJobs.length) used += add(menuJobs[0].g.r1, menuJobs[0].g.r2, avail * 0.2);
+    const g0 = bandJobs[0].g; used += add(g0.r1, g0.r2, avail - used);
+    L.total += used;
   }
   Object.keys(L.H).forEach((k) => { const r = Number(k); ws.getRow(r).height = Math.min(240, Math.round(L.H[r] * 10) / 10); });
   for (const j of bandJobs) { const c = j.cell; c.value = j.text || null; const bf = c.font || {}; c.font = Object.assign({}, bf, { name: bf.name || "游ゴシック", size: aFs }); c.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; }
@@ -375,7 +393,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     if (block) { const bc = block.cell; bc.value = L.blockText || null; const bf = bc.font || {}; bc.font = Object.assign({}, bf, { name: bf.name || "游ゴシック", size: aFs }); bc.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; }
   }
   menuJobs.forEach((mj, i) => {
-    const fs = L.menuFs[i]; const bodyW = mj.inBox && mj.body.trim() ? hardWrap(mj.body, mj.textUnits, fs, DIV_WIDE) : mj.body;
+    const fs = L.menuFs[i]; const bodyW = mj.inBox && mj.body.trim() ? menuText(mj, fs) : mj.body;
     const lf = refFs ? Math.max(refFs, fs - 1) : fs - 1, ef = refFs ? Math.max(refFs, fs - 2) : fs - 2;
     const runs: any[] = [{ text: mj.label + (bodyW || mj.eat ? "\n" : ""), font: { name: mj.nm, size: lf, bold: true, underline: true, color: mj.color } }];
     if (bodyW.trim()) runs.push({ text: bodyW + (mj.eat ? "\n" : ""), font: { name: mj.nm, size: fs, bold: false, underline: false, color: mj.color } });
