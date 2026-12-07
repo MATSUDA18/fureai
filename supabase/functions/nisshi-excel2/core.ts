@@ -96,6 +96,8 @@ export const KNOWN_MARKERS = ["利用者名", "利用日時", "測定時間1", "
   "活動16", "活動17", "活動18", "活動19", "活動20", "活動21", "活動22", "活動23", "活動0", "活動1", "活動2", "活動3", "活動4", "活動5", "活動6", "活動7", "活動8", "活動9",
   "活動記録", "活動帯1", "活動帯2", "活動帯3", "活動帯4", "帯見出し1", "帯見出し2", "帯見出し3", "帯見出し4", "夕食メニュー", "朝食メニュー", "夕食写真", "朝食写真", "ご様子", "次回利用予定日", "次回へのお願い", "写真", "記録者", "日付"];
 const DIV_NARROW = 1.75, DIV_WIDE = 1.9, DIV_MATOME = 1.9, LH = 1.9;
+// ver.232: 試しのフォームの基本の欄の高さ（pt・住さん 12/4 の出力と同じ）。文章が入らないときだけ、その欄を縦に伸ばす
+const LITE_BAND_H = 300, LITE_MEAL_H = 217, LITE_MATOME_H = 57;
 const LH_LITE = 1.35; // ver.231: 試しのフォームの行の高さ（以前の見積もりの3/4。実際の印刷で欄に空白が多かったため）
 const LH_BLOCK = 1.8; // 1つにまとめた活動記録の欄は行数が多いので、游ゴシックの実際の行間（約1.7倍）に近い値で見積もる
 type Rng = { r1: number; c1: number; r2: number; c2: number };
@@ -324,15 +326,19 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
         if (need > box) { const add = (need - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
       }
     }
+    let bandNeed = 0;
     if (bandJobs.length) {
       const g0 = bandJobs[0].g; const rows: number[] = []; for (let r = g0.r1; r <= g0.r2; r++) rows.push(r);
-      const box = rows.reduce((s, r) => s + (H[r] || tH(r)), 0);
+      rows.forEach((r) => { H[r] = LITE_BAND_H / rows.length; }); // 基本の高さ
+      const box = LITE_BAND_H;
       const need = Math.max(0, ...bandJobs.map((j) => (j.text ? Math.ceil(wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * 1.12) * aFs * LH_LITE + 8 : 0) /* 句読点の折り返しで行が増えるぶんの余裕 */ + (j.photos.length ? bandPh + 8 : 0)));
+      bandNeed = need;
       if (need > box) { const add = (need - box) / rows.length; rows.forEach((r) => { H[r] = (H[r] || tH(r)) + add; }); }
     }
     const menuFs: number[] = [];
     for (const mj of menuJobs) {
       const rows: number[] = []; for (let r = mj.g.r1; r <= mj.g.r2; r++) rows.push(r);
+      if (bandJobs.length) rows.forEach((r) => { if (!(H[r] > LITE_MEAL_H / rows.length)) H[r] = LITE_MEAL_H / rows.length; }); // 基本の高さ
       const box = rows.reduce((s, r) => s + (H[r] || tH(r)), 0);
       const lhm = bandJobs.length ? LH_LITE : LH;
       const need = (fs: number) => { if (bandJobs.length) { const bl = mj.body.trim() ? menuText(mj, fs).split("\n").length : 0; let n = (Math.max(refFs || 0, fs - 1)) * lhm + bl * fs * lhm + (mj.eat ? Math.max(refFs || 0, fs - 2) * lhm : 0) + fs * lhm * 0.6 + 8; if (mj.inBox) n = Math.max(n, 115); return n; } /* 折り返しの見積もり違いで最後の行が切れないよう少し余裕 */
@@ -349,9 +355,9 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
       if (needH > box) { const per = Math.round(needH / nrows); for (let r = g.r1; r <= g.r2; r++) H[r] = Math.max(H[r] || tH(r), per); }
     }
     // ver.230: 試しのフォームは、ご様子まとめの欄を文章の長さぴったりにする（空白をつくらない）
-    if (bandJobs.length && matome) { const g = matome.g; const nrows = g.r2 - g.r1 + 1; const lines = appear ? wrapLines(appear, widthOf(g), mFs, DIV_MATOME) : 2; const needH = Math.max(2, lines) * mFs * LH_LITE + 8; for (let r = g.r1; r <= g.r2; r++) H[r] = needH / nrows; }
+    if (bandJobs.length && matome) { const g = matome.g; const nrows = g.r2 - g.r1 + 1; const lines = appear ? wrapLines(appear, widthOf(g), mFs, DIV_MATOME) : 2; const needH = Math.max(LITE_MATOME_H, Math.max(2, lines) * mFs * LH_LITE + 8); for (let r = g.r1; r <= g.r2; r++) H[r] = needH / nrows; }
     let total = 0; for (let r = pr.r1; r <= pr.r2; r++) total += Math.min(240, H[r] ?? (ws.getRow(r).height || 15));
-    return { H, menuFs, mFs, total, blockText };
+    return { H, menuFs, mFs, total, blockText, bandNeed };
   };
   let aFs = actBase, mMin = refFs ? mtBase : Math.min(mtBase, 12); let lv = 0; let L = layout(aFs, mMin, lv);
   const aMin = refFs ? refFs : Math.max(9, actBase - 3);
@@ -359,6 +365,8 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   // 試しのフォーム：文字も写真も小さくせず、重なる記録を省く→1件を短く、の順で1ページに収める
   // （ご様子まとめの欄に空きがあれば、記録を短くする前にその空きを使う。下の「欄を詰める」処理で吸収できる分は詰めてよい）
   const mSlack = (LL: any) => { if (!matome) return 0; const g = matome.g; let box = 0; for (let r = g.r1; r <= g.r2; r++) box += (LL.H[r] ?? tH(r)); const need = appear ? wrapLines(appear, widthOf(g), LL.mFs, DIV_MATOME) * LL.mFs * LH + 8 : 2 * mtBase * LH; return bandJobs.length ? 0 : Math.max(0, box - need); };
+  // ver.232: サービス内容の欄が基本の高さに入らないときは、まず重なる記録（トイレ・内服・水分）と【目標】見出しを外す
+  if (bandJobs.length && L.bandNeed > LITE_BAND_H) { buildBands(1, BAND_PH); lv = 1; L = layout(aFs, mMin, lv); }
   // ver.230: 順番 ①重なる記録と【目標】見出しを外す ②長い記録を短く(40字) ③文字を17→16pt ④さらに短く(28→18字) ⑤15pt
   if (bandJobs.length && L.total > budget) { const base = aFs; for (const [bl, df] of [[1, 0], [2, 0], [2, 1], [2, 2], [3, 2], [4, 2], [4, 3]] as [number, number][]) { if (bl !== lv) buildBands(bl, BAND_PH); lv = bl; aFs = base - df; L = layout(aFs, mMin, lv); if (L.total <= budget) break; } }
   // それでも入らないときだけ、時間帯と食事の文字を少しずつ小さくする（最小15pt）。用紙全体を縮めて横幅が狭くなるのを防ぐ
