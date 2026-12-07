@@ -3224,7 +3224,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.224〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.225〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4283,13 +4283,19 @@ async function xlsxModel(buf){
 function addDaysYmd(ds,n){ const p=String(ds||"").split("-").map(Number); if(p.length!==3||!p[0]) return ds; const d=new Date(p[0],p[1]-1,p[2]+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function nsTextOf(data,date,user){ return (((data&&data.nsText)||{})[date]||{})[normName(user)]||{}; }
 function nsTextPatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsText)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(v==null) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsText:all}; }
-/* ver.222: プレビューの紙面だけを印刷（A4・1枚に収まる大きさ） */
-function printPaper(el,w,h){ if(!el) return; const old=document.getElementById("pv-print-root"); if(old) old.remove();
-  const root=document.createElement("div"); root.id="pv-print-root"; const cl=el.cloneNode(true); cl.style.transform="none"; cl.style.position="relative"; cl.style.left="0"; cl.style.top="0";
-  const z=Math.min(733/Math.max(1,w),1050/Math.max(1,h)); cl.style.zoom=String(z); root.appendChild(cl); document.body.appendChild(root); document.body.classList.add("pv-printing");
-  let done=false; const clean=()=>{ if(done) return; done=true; document.body.classList.remove("pv-printing"); try{ root.remove(); }catch(e){} window.removeEventListener("afterprint",clean); };
-  const ps=document.createElement("style"); ps.id="pv-page-style"; ps.textContent="@media print{@page{size:A4 portrait;margin:8mm}}"; document.head.appendChild(ps); /* 食事カレンダーのA3横の設定より後に置いて、この印刷だけA4縦にする */
-  const clean2=clean; const cleanAll=()=>{ clean2(); try{ ps.remove(); }catch(e){} }; window.removeEventListener("afterprint",clean); window.addEventListener("afterprint",cleanAll); setTimeout(()=>{ try{ window.print(); }catch(e){} setTimeout(cleanAll,1500); },120); }
+/* ver.225: プレビューの紙面だけを印刷。iPhone（ホーム画面のアプリ）でも動くよう、食事カレンダーの印刷と同じく
+   押した瞬間に新しい画面を開き、「プリント」ボタン付きの印刷用ページを出す（A4縦・1枚に収まる大きさ） */
+function printPaper(el,w,h){ if(!el) return; const cl=el.cloneNode(true); cl.removeAttribute("style"); cl.id="pv";
+  const z=Math.min(733/Math.max(1,w),1050/Math.max(1,h)).toFixed(4);
+  const css="@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff;}"
+   +"#bar{position:fixed;top:0;left:0;right:0;background:#B25E77;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;font-family:sans-serif;font-size:13px;z-index:9;box-shadow:0 2px 6px rgba(0,0,0,.2);}#bar button{background:#fff;color:#B25E77;border:none;border-radius:999px;padding:9px 20px;font-size:15px;font-weight:700;white-space:nowrap;}"
+   +"#pv{position:relative;width:"+w+"px;box-sizing:border-box;padding:8px;background:#fff;}"
+   +"table.xr-t{border-collapse:collapse;table-layout:fixed;font-family:'Yu Gothic','游ゴシック','YuGothic','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;font-size:14.67px;color:#000;}table.xr-t td{padding:0;overflow:visible;}.xr-c{padding:0 3px;line-height:1.3;box-sizing:border-box;overflow-wrap:anywhere;}"
+   +"@media screen{#wrap{margin-top:58px;}}@media print{#bar{display:none!important;}#wrap{margin:0;}#pv{zoom:"+z+";}}";
+  const html="<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>利用日誌 印刷</title><style>"+css+"</style></head><body><div id='bar'><span>右の「プリント」で印刷できます。閉じるときはこの画面を閉じてください。</span><button type='button' onclick='window.print()'>プリント</button></div><div id='wrap'>"+cl.outerHTML+"</div>"
+   +"<script>(function(){var p=document.getElementById('pv');function fit(){var s=Math.min(1,(window.innerWidth-4)/"+w+");p.style.zoom=s;}fit();window.addEventListener('resize',fit);window.addEventListener('beforeprint',function(){p.style.zoom='';});window.addEventListener('afterprint',fit);var imgs=[].slice.call(document.images),n=imgs.length;function go(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},400);}if(!n)go();else{var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)go();}else{i.onload=i.onerror=function(){if(++k===n)go();};}});}})();<\/script></body></html>";
+  const win=window.open("","_blank"); if(!win){ alert("印刷用の画面を開けませんでした（ポップアップがブロックされています）。設定をご確認ください。"); return; }
+  win.document.open(); win.document.write(html); win.document.close(); }
 try{ window.__pvPrint=printPaper; }catch(e){}
 /* ver.222: プレビューを見ながら文章を直す（画面の下に出る入力欄） */
 const PV_FIELDS=[{k:"appearance",label:"利用のご様子まとめ"},{k:"special",label:"特記事項"},{k:"nextRequest",label:"次回へのお願い"},{k:"program",label:"サービス内容（活動記録）"},{k:"dinnerMenu",label:"夕食メニュー"},{k:"breakfastMenu",label:"朝食メニュー"},{k:"period",label:"利用日時"},{k:"staff",label:"担当職員"},{k:"otherUsers",label:"他利用者"},{k:"urine",label:"排尿"},{k:"stool",label:"排便"},{k:"medication",label:"投薬"},{k:"writer",label:"記録者"}];
@@ -4328,7 +4334,7 @@ function XlRealView({m}){
   const wrapRef=useRef(null); const tblRef=useRef(null); const paperRef=useRef(null); const [paperH,setPaperH]=useState(0); const [wW,setWW]=useState(320); const [rowTop,setRowTop]=useState(null);
   React.useLayoutEffect(()=>{ const t=tblRef.current; if(!t) return; const tr=t.querySelectorAll("tbody > tr"); const top={}; let last=0; tr.forEach((x,i)=>{ top[m.r1+i]=x.offsetTop; last=x.offsetTop+x.offsetHeight; }); top[m.r2+1]=last; setRowTop(top); if(paperRef.current) setPaperH(paperRef.current.offsetHeight); },[m]);
   const imgY=(a,fallback)=>{ if(!a||!rowTop||rowTop[a.row]==null) return fallback; return rowTop[a.row]+(tblRef.current?tblRef.current.offsetTop:8)+a.off; };
-  useEffect(()=>{ const el=wrapRef.current; if(!el) return; const upd=()=>setWW(el.clientWidth||320); upd(); let ro=null; try{ ro=new ResizeObserver(upd); ro.observe(el); }catch(e){ window.addEventListener("resize",upd); } return ()=>{ try{ ro&&ro.disconnect(); }catch(e){} window.removeEventListener("resize",upd); }; },[]);
+  useEffect(()=>{ const el=wrapRef.current; if(!el) return; const upd=()=>setWW(Math.max(100,(el.clientWidth||320)-16)); /* ver.225: 灰色の枠の内側の余白(8px×2)を引く（右端が切れていた） */ upd(); let ro=null; try{ ro=new ResizeObserver(upd); ro.observe(el); }catch(e){ window.addEventListener("resize",upd); } return ()=>{ try{ ro&&ro.disconnect(); }catch(e){} window.removeEventListener("resize",upd); }; },[]);
   const span={}, skip={}; m.merges.forEach(g=>{ if(g.r2<m.r1||g.r1>m.r2||g.c2<m.c1||g.c1>m.c2) return; span[g.r1+"_"+g.c1]=g; for(let r=g.r1;r<=g.r2;r++) for(let c=g.c1;c<=g.c2;c++) if(r!==g.r1||c!==g.c1) skip[r+"_"+c]=1; });
   const totW=m.cols.reduce((a,b)=>a+b,0)+16, totH=m.rows.reduce((a,b)=>a+b,0)+16; const {sc,zoom,controls}=usePvZoom(wrapRef,Math.min(1,(wW-2)/totW),()=>printPaper(paperRef.current,totW,Math.max(totH,paperH||0))); const fit=!zoom;
   const fstyle=(f)=>{ const o={}; if(f.size) o.fontSize=(f.size*4/3)+"px"; if(f.bold) o.fontWeight=700; if(f.italic) o.fontStyle="italic"; if(f.underline) o.textDecoration="underline"; const col=_argb(f.color); if(col) o.color=col; return o; };
@@ -4344,7 +4350,7 @@ function XlRealView({m}){
     {controls}
     <div ref={wrapRef} className="xpv-wrap" style={{overflowX:fit?"hidden":"auto",overflowY:"visible",touchAction:"pan-x pan-y"}}>
       <div style={{width:totW*sc,height:Math.max(totH,paperH||0)*sc,position:"relative"}}>
-        <div ref={paperRef} className="xpv-paper xr" style={{width:totW,position:"absolute",left:0,top:0,transform:"scale("+sc+")",transformOrigin:"top left",padding:8}}>
+        <div ref={paperRef} className="xpv-paper xr" style={{width:totW,boxSizing:"border-box",position:"absolute",left:0,top:0,transform:"scale("+sc+")",transformOrigin:"top left",padding:8}}>
           <table ref={tblRef} className="xr-t" style={{width:m.cols.reduce((a,b)=>a+b,0)}}><colgroup>{m.cols.map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup><tbody>{trs}</tbody></table>
           {(m.images||[]).map((im,i)=>{ const y1=imgY(im.a1,8+im.y); const y2=im.a2?imgY(im.a2,8+im.y+im.h):y1+im.h; return <img key={i} src={im.url} alt="" style={{position:"absolute",left:8+im.x,top:y1,width:im.w,height:Math.max(4,y2-y1),objectFit:im.a2?"contain":"fill"}}/>; })}
         </div>
@@ -4449,7 +4455,7 @@ const _colN=(c)=>{ let n=0; for(const ch of c) n=n*26+(ch.charCodeAt(0)-64); ret
 const _addr=(a)=>{ const m=String(a).match(/^([A-Z]+)(\d+)$/); return m?{c:_colN(m[1]),r:Number(m[2])}:null; };
 function XlPreview({lay}){
   const wrapRef=useRef(null); const [wW,setWW]=useState(320);
-  useEffect(()=>{ const el=wrapRef.current; if(!el) return; const upd=()=>setWW(el.clientWidth||320); upd(); let ro=null; try{ ro=new ResizeObserver(upd); ro.observe(el); }catch(e){ window.addEventListener("resize",upd); } return ()=>{ try{ ro&&ro.disconnect(); }catch(e){} window.removeEventListener("resize",upd); }; },[]);
+  useEffect(()=>{ const el=wrapRef.current; if(!el) return; const upd=()=>setWW(Math.max(100,(el.clientWidth||320)-16)); /* ver.225: 灰色の枠の内側の余白(8px×2)を引く（右端が切れていた） */ upd(); let ro=null; try{ ro=new ResizeObserver(upd); ro.observe(el); }catch(e){ window.addEventListener("resize",upd); } return ()=>{ try{ ro&&ro.disconnect(); }catch(e){} window.removeEventListener("resize",upd); }; },[]);
   // 表示する範囲：B〜K列、1〜47行（左右の余白列は省く）
   const C0=2, C1=11, R0=1, R1=47;
   const pv=lay.mg.filter(m=>!/^B3[7-9]:K|^B4[01]:K|^D43:K43$|^B4[45]:K4[45]$|^B43:C43$/.test(m)).concat(["B15:K15","B37:K41","B43:C45","D43:K45"]);
