@@ -408,6 +408,16 @@
   table.xr-t td{padding:0;overflow:visible;}
   .xr-c{padding:0 3px;line-height:1.3;box-sizing:border-box;overflow-wrap:anywhere;}
   .xpv-wrap{background:#EDE7E9;border-radius:10px;padding:8px;}
+  @media print{ body.pv-printing > *:not(#pv-print-root){display:none!important} body.pv-printing #pv-print-root{display:block!important;position:static!important;background:#fff} body.pv-printing #pv-print-root,body.pv-printing #pv-print-root *{visibility:visible!important} body.pv-printing{background:#fff!important} @page{size:A4 portrait;margin:8mm} }
+  #pv-print-root{display:none;}
+  .pvz-p{width:auto!important;padding:0 10px;font-size:14px!important;}
+  .xpv-busy{background:#FFF7E6;border:1px solid #F0D9A8;color:#8A6B2E;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;margin-bottom:6px;}
+  .pve-open{width:100%;margin:0 0 8px;padding:10px;border:1.5px dashed #D9A8B8;background:#FFF6F8;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
+  .pve{position:fixed;left:0;right:0;bottom:0;z-index:9500;background:#fff;border-top:2px solid #E3B9C7;box-shadow:0 -6px 18px rgba(150,80,100,.15);padding:8px 10px calc(8px + env(safe-area-inset-bottom));max-height:46vh;display:flex;flex-direction:column;gap:6px;}
+  .pve-h{display:flex;align-items:center;justify-content:space-between;color:#B0607A;} .pve-x{border:1px solid #E3C9D2;background:#fff;border-radius:10px;padding:5px 10px;font-weight:800;color:#B0607A;cursor:pointer;}
+  .pve-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;flex:none;} .pve-chip{flex:none;border:1px solid #E8D3DA;background:#FBF6F8;color:#7A5A66;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;} .pve-chip.on{background:#C9788F;color:#fff;border-color:#C9788F;} .pve-chip.pve-ovr{border-color:#E0A33A;}
+  .pve-ta{flex:1 1 auto;min-height:70px;width:100%;box-sizing:border-box;border:1px solid #E8D3DA;border-radius:10px;padding:8px;font-size:15px;line-height:1.6;resize:none;}
+  .pve-f{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;} .pve-r{border:1px solid #E0C49A;background:#FFF8EC;color:#9A6A2E;border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;cursor:pointer;}
   .pvz{display:flex;flex-wrap:wrap;gap:6px;align-items:center;} .pvz-z{display:inline-flex;align-items:center;gap:6px;margin-left:auto;} .pvz-z button{width:36px;height:34px;border-radius:10px;border:1.5px solid #E3C9D2;background:#fff;font-size:18px;font-weight:800;color:#B0607A;cursor:pointer;} .pvz-z b{min-width:46px;text-align:center;font-size:13px;color:#6A5A60;}
   .xpv-paper{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:14px 10px;}
   table.xpv{border-collapse:collapse;table-layout:fixed;font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif;font-size:12px;color:#222;}
@@ -1630,7 +1640,8 @@ function Nisshi({me,data,persist}){
   const staffOut=()=>{ const d=staffDetailLabel(data,date); if(d) return d; const st=String((f&&f.staff)||""); if(/夕勤|夜勤/.test(st)) return st; return shiftStaffLabel(data,date)||st; };
   const fetchNisshiBuf=async()=>{
     const _next=[f.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
-    const body=Object.assign({},f,{date,nextRequest:_next,program:perfTidyLines(stripMenuLines(stripPhotoLines(f.program))),dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,f.name||user),dayPhoto:nsDayOut(nsPhOf(data,date,f.name||user),f.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,f.name||user),mCands.d,"d",f.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,f.name||user),mCands.b,"b",f.breakfastPhotoSel)});
+    const _ov=nsTextOf(data,date,f.name||user); const ovk=(k,d)=>_ov[k]!=null?_ov[k]:d;
+    const body=Object.assign({},f,{date,nextRequest:_next,program:perfTidyLines(stripMenuLines(stripPhotoLines(f.program))),dinnerMenu:ovk("dinnerMenu",menuShown("d")),breakfastMenu:ovk("breakfastMenu",menuShown("b")),staff:ovk("staff",staffOut()),otherUsers:ovk("otherUsers",otherUsersLabel(data,date,f.name||user)),dayPhoto:nsDayOut(nsPhOf(data,date,f.name||user),f.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,f.name||user),mCands.d,"d",f.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,f.name||user),mCands.b,"b",f.breakfastPhotoSel)});
     try{ const r2=await ns2Call(body); if(r2.ok){ setLastOut("v2"); return await r2.arrayBuffer(); } if(r2.status!==409){ let m=""; try{ m=(await r2.json()).error||""; }catch(e){} setErr("新しいひな形での作成に失敗したため、従来の形式で作成しました（"+r2.status+" "+m+"）。管理者にお知らせください。"); } }catch(e){ setErr("新しいひな形での作成に失敗したため、従来の形式で作成しました。"); }
     setLastOut("legacy");
     const res=await authFetch(SUPABASE_URL+"/functions/v1/nisshi-excel",{method:"POST",body:JSON.stringify(Object.assign({},f,{date,nextRequest:_next,program:perfTidyLines(stripMenuLines(stripPhotoLines(f.program))),dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut()}))});
@@ -1639,7 +1650,7 @@ function Nisshi({me,data,persist}){
   };
   /* ver.211: AIを使わない出力 */
   const [noAiForm,setNoAiForm]=useState(()=>{ try{ return localStorage.getItem("mizuho_noai_form")||"lite"; }catch(e){ return "lite"; } });
-  const [noAiPv,setNoAiPv]=useState(false); const [noAiBusy,setNoAiBusy]=useState("");
+  const [noAiPv,setNoAiPv]=useState(false); const [noAiBusy,setNoAiBusy]=useState(""); const [pvEdit,setPvEdit]=useState(false); const [pvRev,setPvRev]=useState(0);
   const noAiBody=()=>{ const base=(f&&f.name===user)?Object.assign({},buildInitial({}),f):buildInitial({}); const sm=(ts)=>{ const d=new Date(ts); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); };
     const pick=(re)=>recs.filter(r=>re.test(String(r.item||"").split("\n")[0]));
     const ur=pick(/^(トイレ（小）|尿失禁|夜尿|排尿)/), st=pick(/^(トイレ（大）|便失禁|排便)/), md=pick(/^(内服|服薬)/);
@@ -1652,9 +1663,10 @@ function Nisshi({me,data,persist}){
     const period=inR?(jd(inR.ts)+" "+sm(inR.ts)+" 〜 "+(outR?(jd(outR.ts)+" "+sm(outR.ts)):"翌朝")):base.period;
     const lite=noAiForm==="lite"; const names=recItemNamesOf(data).filter(n=>n!=="様子・特記"&&n!=="メニュー").concat(["血糖値"]);
     const program=lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():perfTidyLines(stripMenuLines(stripPhotoLines(progText)));
+    const ov=nsTextOf(data,date,user); if(ov.nextRequest!=null) base.nextRequest=ov.nextRequest;
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
     const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
-    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined}); };
+    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; return o; })()); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
   /* ver.217: AIなしでExcelを出したときも、日誌（履歴）に保存する。あとで「日誌の一覧」から呼び出せる */
@@ -1821,8 +1833,16 @@ function Nisshi({me,data,persist}){
         <Btn kind="ghost2" onClick={()=>noAiOut("share")}>{noAiBusy==="share"?"作成中…":"🔗 共有・保存（LINEなど）"}</Btn>
       </div>
     </div>}
-    {noAiPv&&<Modal title={"👁 "+(noAiForm==="lite"?"試しのフォーム":"いつものひな形")+"のプレビュー（AIなし）"} tint="#C9788F" onClose={()=>setNoAiPv(false)}>
-      <XlPreviewAuto getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
+    {noAiPv&&<Modal title={"👁 "+(noAiForm==="lite"?"試しのフォーム":"いつものひな形")+"のプレビュー（AIなし）"} tint="#C9788F" onClose={()=>{ setNoAiPv(false); setPvEdit(false); }}>
+      {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
+      <XlPreviewAuto rev={pvRev} getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
+      {pvEdit&&<div style={{height:"46vh"}}/>}
+      {pvEdit&&<PvEditSheet fields={PV_FIELDS.filter(x=>noAiForm!=="lite"||x.k!=="special")} note="ここで直した文章は、この日のこの方のExcelに使われます（記録そのものは変わりません）。【利用のご様子まとめ】は記録ページのまとめ欄も一緒に変わります。"
+        getVal={(k)=>{ const b=noAiBody(); if(k==="nextRequest"){ const o=nsTextOf(data,date,user); return o.nextRequest!=null?o.nextRequest:((f&&f.name===user&&f.nextRequest)||""); } return String(b[k]==null?"":b[k]); }}
+        isOv={(k)=>k==="appearance"?false:nsTextOf(data,date,user)[k]!=null}
+        onSave={(k,v)=>{ if(k==="appearance"){ const cur=matomeOf(data,date,user); persist(Object.assign({},data,matomePatch(data,date,user,Object.assign({},cur||{status:"draft"},{text:v,by:me.name,at:new Date().toISOString()})))); } else persist(Object.assign({},data,nsTextPatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onReset={(k)=>{ persist(Object.assign({},data,nsTextPatch(data,date,user,k,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onClose={()=>setPvEdit(false)}/>}
       <div className="row-end" style={{marginTop:8,gap:8,flexWrap:"wrap"}}><Btn kind="ghost2" onClick={()=>noAiOut("share")}>🔗 共有・保存</Btn><Btn onClick={()=>noAiOut("dl")}>⬇ このままExcel出力</Btn></div>
     </Modal>}
     {me.isAdmin&&<details className="tl-editpanel" style={{marginBottom:8}}><summary style={{cursor:"pointer",fontWeight:700,color:"#C9788F"}}>⚙ 個別訓練計画の取り込み（年度・途中参加・変更）（管理者）</summary>
@@ -1921,8 +1941,16 @@ function Nisshi({me,data,persist}){
         {me.isAdmin&&<Btn onClick={markReviewed}>✅ 確認済みにする</Btn>}
       </div>
     </div>}
-    {xpv&&f&&<Modal title="👁 Excel出力のプレビュー" tint="#C9788F" onClose={()=>setXpv(false)}>
-      <XlPreviewAuto getBuf={fetchNisshiBuf} simple={<XlPreview lay={nsLayout()}/>}/>
+    {xpv&&f&&<Modal title="👁 Excel出力のプレビュー" tint="#C9788F" onClose={()=>{ setXpv(false); setPvEdit(false); }}>
+      {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
+      <XlPreviewAuto rev={pvRev} getBuf={fetchNisshiBuf} simple={<XlPreview lay={nsLayout()}/>}/>
+      {pvEdit&&<div style={{height:"46vh"}}/>}
+      {pvEdit&&<PvEditSheet fields={PV_FIELDS} note="日誌のフォームにも反映されます。最後に「💾 下書き保存」を押してください（メニュー・担当職員・他利用者は、この日のExcel用として保存されます）。"
+        getVal={(k)=>{ const o=nsTextOf(data,date,f.name||user); if(PV_COMPUTED[k]) return o[k]!=null?o[k]:String(k==="dinnerMenu"?menuShown("d"):k==="breakfastMenu"?menuShown("b"):k==="staff"?staffOut():otherUsersLabel(data,date,f.name||user)); return String(f[k]==null?"":f[k]); }}
+        isOv={(k)=>!!PV_COMPUTED[k]&&nsTextOf(data,date,f.name||user)[k]!=null}
+        onSave={(k,v)=>{ if(PV_COMPUTED[k]) persist(Object.assign({},data,nsTextPatch(data,date,f.name||user,k,v))); else setF(p=>Object.assign({},p,{[k]:v})); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onReset={(k)=>{ persist(Object.assign({},data,nsTextPatch(data,date,f.name||user,k,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onClose={()=>setPvEdit(false)}/>}
       <div className="row-end" style={{marginTop:10}}><Btn kind="ghost2" onClick={()=>setXpv(false)}>閉じる</Btn><Btn onClick={()=>{setXpv(false);toExcel();}}>⬇ このままExcel出力</Btn></div>
     </Modal>}
     </>}
@@ -3188,7 +3216,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.221〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.222〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4243,7 +4271,33 @@ async function xlsxModel(buf){
   return {r1,r2,c1,c2,cols,rows,merges,cells,images};
 }
 /* ver.220: プレビューの拡大・縮小（2本指のピンチ・＋－ボタン）。zoom=0 は「画面に合わせる」 */
-function usePvZoom(wrapRef,fitSc){
+/* ver.222: プレビューを見ながら直した文章（利用日×利用者）。Excelに出すときに自動の文章より優先する */
+function nsTextOf(data,date,user){ return (((data&&data.nsText)||{})[date]||{})[normName(user)]||{}; }
+function nsTextPatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsText)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(v==null) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsText:all}; }
+/* ver.222: プレビューの紙面だけを印刷（A4・1枚に収まる大きさ） */
+function printPaper(el,w,h){ if(!el) return; const old=document.getElementById("pv-print-root"); if(old) old.remove();
+  const root=document.createElement("div"); root.id="pv-print-root"; const cl=el.cloneNode(true); cl.style.transform="none"; cl.style.position="relative"; cl.style.left="0"; cl.style.top="0";
+  const z=Math.min(733/Math.max(1,w),1050/Math.max(1,h)); cl.style.zoom=String(z); root.appendChild(cl); document.body.appendChild(root); document.body.classList.add("pv-printing");
+  let done=false; const clean=()=>{ if(done) return; done=true; document.body.classList.remove("pv-printing"); try{ root.remove(); }catch(e){} window.removeEventListener("afterprint",clean); };
+  const ps=document.createElement("style"); ps.id="pv-page-style"; ps.textContent="@media print{@page{size:A4 portrait;margin:8mm}}"; document.head.appendChild(ps); /* 食事カレンダーのA3横の設定より後に置いて、この印刷だけA4縦にする */
+  const clean2=clean; const cleanAll=()=>{ clean2(); try{ ps.remove(); }catch(e){} }; window.removeEventListener("afterprint",clean); window.addEventListener("afterprint",cleanAll); setTimeout(()=>{ try{ window.print(); }catch(e){} setTimeout(cleanAll,1500); },120); }
+try{ window.__pvPrint=printPaper; }catch(e){}
+/* ver.222: プレビューを見ながら文章を直す（画面の下に出る入力欄） */
+const PV_FIELDS=[{k:"appearance",label:"利用のご様子まとめ"},{k:"special",label:"特記事項"},{k:"nextRequest",label:"次回へのお願い"},{k:"program",label:"サービス内容（活動記録）"},{k:"dinnerMenu",label:"夕食メニュー"},{k:"breakfastMenu",label:"朝食メニュー"},{k:"period",label:"利用日時"},{k:"staff",label:"担当職員"},{k:"otherUsers",label:"他利用者"},{k:"urine",label:"排尿"},{k:"stool",label:"排便"},{k:"medication",label:"投薬"},{k:"writer",label:"記録者"}];
+const PV_COMPUTED={dinnerMenu:1,breakfastMenu:1,staff:1,otherUsers:1};
+function PvEditSheet({fields,getVal,isOv,onSave,onReset,onClose,note}){
+  const [k,setK]=useState(fields[0].k); const [v,setV]=useState(()=>getVal(fields[0].k)); const [dirty,setDirty]=useState(false);
+  useEffect(()=>{ setV(getVal(k)); setDirty(false); },[k]);
+  const pick=(nk)=>{ if(dirty&&!confirm("直した内容をまだ反映していません。捨てて切り替えますか？")) return; setK(nk); };
+  const lab=(fields.find(x=>x.k===k)||{}).label;
+  return <div className="pve">
+    <div className="pve-h"><b>✏️ 見ながら直す</b><button className="pve-x" onClick={()=>{ if(dirty&&!confirm("反映していない修正があります。閉じますか？")) return; onClose(); }}>✕ 閉じる</button></div>
+    <div className="pve-chips">{fields.map(x=><button key={x.k} className={"pve-chip"+(x.k===k?" on":"")+(isOv(x.k)?" pve-ovr":"")} onClick={()=>pick(x.k)}>{x.label}{isOv(x.k)?" ●":""}</button>)}</div>
+    <textarea className="pve-ta" value={v} onChange={e=>{ setV(e.target.value); setDirty(true); }} placeholder={lab+"（空にするとExcelでも空欄になります）"}/>
+    <div className="pve-f">{isOv(k)&&<button className="pve-r" onClick={()=>{ onReset(k); setTimeout(()=>{ setV(getVal(k)); setDirty(false); },50); }}>↩ 自動の文章に戻す</button>}<Btn onClick={()=>{ onSave(k,v); setDirty(false); }}>✅ 反映してプレビュー更新</Btn></div>
+    {note&&<p className="tiny" style={{margin:"4px 0 0"}}>{note}</p>}
+  </div>; }
+function usePvZoom(wrapRef,fitSc,onPrint){
   const [zoom,setZoom]=useState(0); const sc=zoom||fitSc; const scRef=useRef(sc); scRef.current=sc; const pin=useRef(null);
   useEffect(()=>{ const el=wrapRef.current; if(!el) return;
     const d=(t)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -4256,7 +4310,7 @@ function usePvZoom(wrapRef,fitSc){
   const controls=<div className="pvz" style={{marginBottom:8}}><div className="tl-modes" style={{flex:"1 1 200px",margin:0}}>
     <button className={"seg "+(!zoom?"on":"")} onClick={()=>setZoom(0)}>画面に合わせる</button>
     <button className={"seg "+(zoom===1?"on":"")} onClick={()=>setZoom(1)}>実際の大きさ</button></div>
-    <span className="pvz-z"><button aria-label="縮小" onClick={()=>step(-1)}>－</button><b>{Math.round(sc*100)}%</b><button aria-label="拡大" onClick={()=>step(1)}>＋</button></span>
+    <span className="pvz-z">{onPrint&&<button className="pvz-p" aria-label="印刷" onClick={onPrint}>🖨 印刷</button>}<button aria-label="縮小" onClick={()=>step(-1)}>－</button><b>{Math.round(sc*100)}%</b><button aria-label="拡大" onClick={()=>step(1)}>＋</button></span>
   </div>;
   return {sc,zoom,controls};
 }
@@ -4266,7 +4320,7 @@ function XlRealView({m}){
   const imgY=(a,fallback)=>{ if(!a||!rowTop||rowTop[a.row]==null) return fallback; return rowTop[a.row]+(tblRef.current?tblRef.current.offsetTop:8)+a.off; };
   useEffect(()=>{ const el=wrapRef.current; if(!el) return; const upd=()=>setWW(el.clientWidth||320); upd(); let ro=null; try{ ro=new ResizeObserver(upd); ro.observe(el); }catch(e){ window.addEventListener("resize",upd); } return ()=>{ try{ ro&&ro.disconnect(); }catch(e){} window.removeEventListener("resize",upd); }; },[]);
   const span={}, skip={}; m.merges.forEach(g=>{ if(g.r2<m.r1||g.r1>m.r2||g.c2<m.c1||g.c1>m.c2) return; span[g.r1+"_"+g.c1]=g; for(let r=g.r1;r<=g.r2;r++) for(let c=g.c1;c<=g.c2;c++) if(r!==g.r1||c!==g.c1) skip[r+"_"+c]=1; });
-  const totW=m.cols.reduce((a,b)=>a+b,0)+16, totH=m.rows.reduce((a,b)=>a+b,0)+16; const {sc,zoom,controls}=usePvZoom(wrapRef,Math.min(1,(wW-2)/totW)); const fit=!zoom;
+  const totW=m.cols.reduce((a,b)=>a+b,0)+16, totH=m.rows.reduce((a,b)=>a+b,0)+16; const {sc,zoom,controls}=usePvZoom(wrapRef,Math.min(1,(wW-2)/totW),()=>printPaper(paperRef.current,totW,Math.max(totH,paperH||0))); const fit=!zoom;
   const fstyle=(f)=>{ const o={}; if(f.size) o.fontSize=(f.size*4/3)+"px"; if(f.bold) o.fontWeight=700; if(f.italic) o.fontStyle="italic"; if(f.underline) o.textDecoration="underline"; const col=_argb(f.color); if(col) o.color=col; return o; };
   const trs=[]; for(let r=m.r1;r<=m.r2;r++){ const h=m.rows[r-m.r1]; const tds=[]; for(let c=m.c1;c<=m.c2;c++){ const k=r+"_"+c; if(skip[k]) continue; const g=span[k]; const rs=g?Math.min(g.r2,m.r2)-r+1:1, cs=g?Math.min(g.c2,m.c2)-c+1:1; const ce=m.cells[k]||{text:"",font:{},al:{},bd:{}};
       const br=g?((m.cells[r+"_"+Math.min(g.c2,m.c2)]||{}).bd||{}):ce.bd, bb=g?((m.cells[Math.min(g.r2,m.r2)+"_"+c]||{}).bd||{}):ce.bd;
@@ -4289,12 +4343,13 @@ function XlRealView({m}){
     <p className="tiny" style={{marginTop:6}}>2本指でつまむ（ピンチ）と縮小・拡大できます。「－」「＋」でも変えられます。</p>
   </div>;
 }
-function XlPreviewAuto({getBuf,simple}){
-  const [st,setSt]=useState({mode:"loading"}); const [force,setForce]=useState(false);
-  useEffect(()=>{ let live=true; (async()=>{ try{ const buf=await getBuf(); const m=await xlsxModel(buf); if(live) setSt({mode:"real",m}); }catch(e){ if(live) setSt({mode:"fail",err:String(e&&e.message||e)}); } })(); return ()=>{ live=false; }; },[]);
+function XlPreviewAuto({getBuf,simple,rev}){
+  const [st,setSt]=useState({mode:"loading"}); const [force,setForce]=useState(false); const [busy,setBusy]=useState(false);
+  useEffect(()=>{ let live=true; setBusy(true); (async()=>{ try{ const buf=await getBuf(); const m=await xlsxModel(buf); if(live) setSt({mode:"real",m}); }catch(e){ if(live) setSt(s0=>s0.mode==="real"?s0:{mode:"fail",err:String(e&&e.message||e)}); } if(live) setBusy(false); })(); return ()=>{ live=false; }; },[rev||0]);
   if(st.mode==="loading") return <div><div className="xpv-info">実際のExcelファイルを作って読み込んでいます…（数秒かかります）</div><div className="xpv-wrap" style={{height:180,display:"flex",alignItems:"center",justifyContent:"center",color:"#8A6B74"}}>読み込み中…</div></div>;
   if(st.mode==="real"&&!force) return <div>
     <div className="xpv-info"><b>✅ 実際のExcelファイルの見た目です</b><br/>「⬇ Excel出力」と同じファイルを、サーバーで作って読み取って表示しています。違うのは2点だけです：①書体（iPhone・Androidには「游ゴシック」が無いため、似た書体で表示）、②印刷するときの1ページへの縮小。</div>
+    {busy&&<div className="xpv-busy">🔄 直した内容でプレビューを作り直しています…</div>}
     <XlRealView m={st.m}/>
     <p className="tiny" style={{marginTop:6}}>表示がおかしい場合は <button className="link-btn" onClick={()=>setForce(true)}>簡易プレビューに切り替える</button></p>
   </div>;
