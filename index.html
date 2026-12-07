@@ -3233,7 +3233,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.233〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.234〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4328,7 +4328,11 @@ function printPaper(el,w,h){ if(!el) return; if(!_isIOS()){ printPaperWin(el,w,h
   document.body.appendChild(ov); const close=()=>{ try{ ov.remove(); }catch(e){} }; ov.querySelector(".pvi-x").onclick=close;
   const msg=ov.querySelector(".pvi-msg"), imgBox=ov.querySelector(".pvi-img"), btns=ov.querySelector(".pvi-btns");
   const host=document.createElement("div"); host.style.cssText="position:fixed;left:-20000px;top:0;width:"+Math.ceil(w)+"px;background:#fff;"; const cl=el.cloneNode(true); cl.removeAttribute("style"); cl.style.cssText="position:relative;width:"+Math.ceil(w)+"px;box-sizing:border-box;padding:8px;background:#fff;"; host.appendChild(cl); document.body.appendChild(host);
-  (async()=>{ try{ const h2c=await loadH2C(); const cv=await h2c(cl,{scale:2,backgroundColor:"#fff",useCORS:true,logging:false,width:Math.ceil(w),windowWidth:Math.ceil(w)}); host.remove();
+  (async()=>{ try{ const h2c=await loadH2C(); const cv0=await h2c(cl,{scale:2,backgroundColor:"#fff",useCORS:true,logging:false,width:Math.ceil(w),windowWidth:Math.ceil(w)}); host.remove();
+      /* ver.234: 画像そのものをA4（縦横比 210:297）にして、紙面を上から横幅いっぱいに置く。
+         紙面の縦横比のままだと、iPhoneの印刷が用紙に合わせて縮め、横幅が狭くなることがあるため */
+      const cv=document.createElement("canvas"); cv.width=cv0.width; cv.height=Math.round(cv0.width*297/210); const cx=cv.getContext("2d"); cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height);
+      { const k=Math.min(1,cv.height/cv0.height); const dw=cv0.width*k, dh=cv0.height*k; cx.drawImage(cv0,(cv.width-dw)/2,0,dw,dh); }
       const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("画像を作れませんでした"); const url=URL.createObjectURL(blob); const name="利用日誌_"+new Date().toISOString().slice(0,10)+".png"; const file=new File([blob],name,{type:"image/png"});
       msg.innerHTML="下の「📤 プリント」を押すと共有メニューが開きます。メニューの中の<b>「プリント」</b>を選ぶと印刷できます（A4・1枚）。";
       const im=document.createElement("img"); im.src=url; imgBox.appendChild(im);
@@ -4387,7 +4391,7 @@ function XlRealView({m}){
       const body=ce.runs?ce.runs.map((t,i)=><span key={i} style={fstyle(Object.assign({},ce.font,t.font))}>{t.text}</span>):ce.text;
       tds.push(<td key={k} rowSpan={rs} colSpan={cs} style={st}><div className="xr-c" style={Object.assign({height:hh,whiteSpace:wrap?"pre-wrap":"pre",overflow:wrap?"hidden":"visible",display:"flex",flexDirection:"column",justifyContent:va==="top"?"flex-start":(va==="middle"?"center":"flex-end")},fstyle(ce.font))}><div>{body}</div></div></td>); }
     trs.push(<tr key={r} style={{height:h}}>{tds}</tr>); }
-  const fill=Math.round((totH-16)/Math.max(1,(totW-16)*10.99/7.67)*100); /* ver.233: A4縦に横幅いっぱいで印刷したときの縦の使用率 */
+  const fill=Math.round(Math.max(totH,paperH||0)/Math.max(1,totW*297/210)*100); /* ver.233: A4縦に横幅いっぱいで印刷したときの縦の使用率 */
   return <div>
     {controls}
     <p className={"tiny pv-fill"+(fill>100?" over":"")}>用紙の縦：<b>{fill}%</b>{fill>100?"（100%を超えています。このままだと横幅が縮みます。枠の高さを「－」で下げてください）":"（100%以下なら横幅いっぱいで1枚に収まります）"}</p>
