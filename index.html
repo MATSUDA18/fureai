@@ -900,6 +900,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
     #mealPrintArea{display:block !important;padding-top:0 !important;}
     #mealPrintArea img{height:250mm !important;width:auto !important;max-width:100% !important;margin:0 auto !important;display:block !important;}
   }
+.fra{background:#FBF3F5;border:1px solid #EBC9D3;border-radius:12px;padding:8px 10px;margin:6px 0 8px}.fra-h{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:4px}.fra-r{display:flex;align-items:center;gap:8px;padding:3px 0}.fra-l{flex:1;font-size:14px}.fra-r button{width:40px;height:34px;border-radius:10px;border:1px solid #C9788F;background:#fff;color:#B25E77;font-size:20px;font-weight:700;line-height:1}.fra-r button:disabled{opacity:.35}.fra-v{min-width:52px;text-align:center;font-size:15px;color:#666}.fra-v.on{color:#B25E77}.pv-fill{margin:0 0 6px}.pv-fill.over{color:#C0392B;font-weight:600}
 </style>
 </head>
 <body>
@@ -1680,7 +1681,7 @@ function Nisshi({me,data,persist}){
     const ov=nsTextOf(data,date,user); if(ov.nextRequest!=null) base.nextRequest=ov.nextRequest;
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
     const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
-    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; return o; })()); };
+    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined,frame:lite?nsFrameOf(data,date,user):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; return o; })()); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
   /* ver.217: AIなしでExcelを出したときも、日誌（履歴）に保存する。あとで「日誌の一覧」から呼び出せる */
@@ -1849,6 +1850,7 @@ function Nisshi({me,data,persist}){
     </div>}
     {noAiPv&&<Modal title={"👁 "+(noAiForm==="lite"?"試しのフォーム":"いつものひな形")+"のプレビュー（AIなし）"} tint="#C9788F" onClose={()=>{ setNoAiPv(false); setPvEdit(false); }}>
       {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
+      {noAiForm==="lite"&&<FrameAdj val={nsFrameOf(data,date,user)} onChange={(k,v)=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }} onReset={()=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
       <XlPreviewAuto rev={pvRev} getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
       {pvEdit&&<div style={{height:"46vh"}}/>}
       {pvEdit&&<PvEditSheet fields={PV_FIELDS.filter(x=>noAiForm!=="lite"||x.k!=="special")} note="ここで直した文章は、この日のこの方のExcelに使われます（記録そのものは変わりません）。【利用のご様子まとめ】は記録ページのまとめ欄も一緒に変わります。"
@@ -3231,7 +3233,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.232〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.233〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4290,6 +4292,15 @@ async function xlsxModel(buf){
 function addDaysYmd(ds,n){ const p=String(ds||"").split("-").map(Number); if(p.length!==3||!p[0]) return ds; const d=new Date(p[0],p[1]-1,p[2]+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function nsTextOf(data,date,user){ return (((data&&data.nsText)||{})[date]||{})[normName(user)]||{}; }
 function nsTextPatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsText)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(v==null) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsText:all}; }
+/* ver.233: 試しのフォームの枠の高さを、プレビューを見ながら手で調整（利用日×利用者。1段=10%） */
+function nsFrameOf(data,date,user){ return (((data&&data.nsFrame)||{})[date]||{})[normName(user)]||{}; }
+function nsFramePatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsFrame)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(k==null) { delete day[u]; } else { if(!v) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; } if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsFrame:all}; }
+const FRAME_ITEMS=[{k:"band",label:"サービス内容"},{k:"meal",label:"食事メニュー"},{k:"matome",label:"ご様子まとめ"},{k:"req",label:"次回へのお願い"}];
+function FrameAdj({val,onChange,onReset}){ const v=val||{}; const any=FRAME_ITEMS.some(x=>v[x.k]);
+  return <div className="fra"><div className="fra-h"><b>↕ 枠の高さ</b><span className="tiny">押すとプレビューが作り直されます（この日のこの方だけ）</span></div>
+    {FRAME_ITEMS.map(x=>{ const st=Number(v[x.k]||0); return <div key={x.k} className="fra-r"><span className="fra-l">{x.label}</span><button type="button" aria-label={x.label+"を低く"} disabled={st<=-6} onClick={()=>onChange(x.k,st-1)}>－</button><b className={st?"fra-v on":"fra-v"}>{100+st*10}%</b><button type="button" aria-label={x.label+"を高く"} disabled={st>=10} onClick={()=>onChange(x.k,st+1)}>＋</button></div>; })}
+    {any&&<button type="button" className="link-btn" onClick={onReset}>↩ すべて100%に戻す</button>}
+  </div>; }
 /* ver.225: プレビューの紙面だけを印刷。iPhone（ホーム画面のアプリ）でも動くよう、食事カレンダーの印刷と同じく
    押した瞬間に新しい画面を開き、「プリント」ボタン付きの印刷用ページを出す（A4縦・1枚に収まる大きさ） */
 function printPaperWin(el,w,h){ if(!el) return; const cl=el.cloneNode(true); cl.removeAttribute("style"); cl.id="pv";
@@ -4376,8 +4387,10 @@ function XlRealView({m}){
       const body=ce.runs?ce.runs.map((t,i)=><span key={i} style={fstyle(Object.assign({},ce.font,t.font))}>{t.text}</span>):ce.text;
       tds.push(<td key={k} rowSpan={rs} colSpan={cs} style={st}><div className="xr-c" style={Object.assign({height:hh,whiteSpace:wrap?"pre-wrap":"pre",overflow:wrap?"hidden":"visible",display:"flex",flexDirection:"column",justifyContent:va==="top"?"flex-start":(va==="middle"?"center":"flex-end")},fstyle(ce.font))}><div>{body}</div></div></td>); }
     trs.push(<tr key={r} style={{height:h}}>{tds}</tr>); }
+  const fill=Math.round((totH-16)/Math.max(1,(totW-16)*10.99/7.67)*100); /* ver.233: A4縦に横幅いっぱいで印刷したときの縦の使用率 */
   return <div>
     {controls}
+    <p className={"tiny pv-fill"+(fill>100?" over":"")}>用紙の縦：<b>{fill}%</b>{fill>100?"（100%を超えています。このままだと横幅が縮みます。枠の高さを「－」で下げてください）":"（100%以下なら横幅いっぱいで1枚に収まります）"}</p>
     <div ref={wrapRef} className="xpv-wrap" style={{overflowX:fit?"hidden":"auto",overflowY:"visible",touchAction:"pan-x pan-y"}}>
       <div style={{width:totW*sc,height:Math.max(totH,paperH||0)*sc,position:"relative"}}>
         <div ref={paperRef} className="xpv-paper xr" style={{width:totW,boxSizing:"border-box",position:"absolute",left:0,top:0,transform:"scale("+sc+")",transformOrigin:"top left",padding:8}}>

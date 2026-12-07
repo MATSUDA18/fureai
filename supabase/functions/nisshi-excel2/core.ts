@@ -386,6 +386,12 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   // 試しのフォーム：下に余った分は、ご様子まとめの欄を縦に広げてA4いっぱいにする（手書きでも書けるように）
   // ご様子の欄は空き全体の2/3まで、残りは上の行（利用日時・バイタル・排泄・投薬・担当職員・他利用者）の高さに回す
   // ver.231: 余った分で欄を広げない（空白が多くなるため）。紙の下が少し空くだけにする
+  // ver.233: プレビューで手で調整した枠の高さ（1段=10%）
+  if (bandJobs.length && f.frame && typeof f.frame === "object") {
+    const fr = f.frame; const scaleRows = (g: Rng | null | undefined, k: string) => { const st = Number(fr[k] || 0); if (!st || !g) return; const fac = Math.max(0.3, 1 + st * 0.1); for (let r = g.r1; r <= g.r2; r++) L.H[r] = Math.max(6, (L.H[r] ?? tH(r)) * fac); };
+    scaleRows(bandJobs[0].g, "band"); scaleRows(menuJobs.length ? menuJobs[0].g : null, "meal"); scaleRows(matome ? matome.g : null, "matome");
+    const rq = marks.find((m) => m.name === "次回へのお願い"); scaleRows(rq ? rngOf(rq.r, rq.c) : null, "req");
+  }
   Object.keys(L.H).forEach((k) => { const r = Number(k); ws.getRow(r).height = Math.min(240, Math.round(L.H[r] * 10) / 10); });
   for (const j of bandJobs) { const c = j.cell; c.value = j.text || null; const bf = c.font || {}; c.font = Object.assign({}, bf, { name: bf.name || "游ゴシック", size: aFs }); c.alignment = { wrapText: true, vertical: "top", horizontal: "left" }; }
   for (const j of actJobs) { j.cell.value = j.titleStr || null; if (j.lines.length) j.dCell.value = j.content || null; const df = j.dCell.font || {}; if (j.content) j.dCell.font = Object.assign({}, df, { name: df.name || "游ゴシック", size: aFs }); if (j.titleStr) { const bf = j.cell.font || {}; j.cell.font = { name: bf.name || "游ゴシック", size: aFs, bold: bf.bold, italic: bf.italic, underline: bf.underline, color: bf.color }; } }
