@@ -1600,7 +1600,6 @@ function Nisshi({me,data,persist}){
   const recs=(data.records||[]).filter(r=>r.user===user && new Date(r.ts)>=start && new Date(r.ts)<end).sort((a,b)=>String(a.ts||"").localeCompare(String(b.ts||"")));
   const isPhotoRec=(r)=>!!(r&&(r.photoId||/^\s*📷/.test(String(r.item||""))));
   const recText=recs.filter(r=>!isPhotoRec(r)).map(r=>hm(r.ts)+" "+r.item).join("\n");
-  const progText=recs.filter(r=>(r.item||"").indexOf("🩺")!==0&&!isPhotoRec(r)&&!/^メニュー（[朝晩]）/.test(String(r.item||""))).map(r=>hm(r.ts)+" "+r.item).join("\n");
   const nplan=(data.dayPlans||{})[date]||{}; const dayUsers=(nplan.users&&nplan.users.length)?nplan.users:USERS4;
   const _vitRecs=recs.filter(r=>(r.item||"").indexOf("🩺")===0);
   const _pV=(r)=>{const s=r.item||"";const bp=s.match(/(\d{2,3})\s*mmHg\s*[\/／]\s*(\d{2,3})/)||s.match(/(\d{2,3})\s*[\/／]\s*(\d{2,3})/);const hr=s.match(/(\d{2,3})\s*回/);const tp=s.match(/体温\s*([\d.]+)/);return {time:hm(r.ts),bp:bp?(bp[1]+"/"+bp[2]):"",pulse:hr?hr[1]:"",temp:tp?tp[1]:""};};
@@ -1608,6 +1607,11 @@ function Nisshi({me,data,persist}){
   const _V0={time:"",bp:"",pulse:"",temp:""}; const _vEve=_vitRecs.filter(r=>new Date(r.ts).getHours()>=BIZ_CUT_H), _vMor=_vitRecs.filter(r=>new Date(r.ts).getHours()<BIZ_CUT_H);
   const _V1=_vEve.length?_pV(_vEve[0]):_V0;
   const _V2=_vMor.length?_pV(_vMor[_vMor.length-1]):_V0;
+  /* ver.239: バイタル記録の欄に入らない2回目・3回目の測定は、サービス内容（活動記録）にその時刻と結果を入れる（測定した職員名は入れない） */
+  const _vUsed=new Set([_vEve[0],_vMor[_vMor.length-1]].filter(Boolean).map(r=>r.id||r.ts));
+  const _vLine=(r)=>{ const v=_pV(r); const t=[v.temp?"体温"+v.temp+"℃":"",v.bp?"血圧"+v.bp:"",v.pulse?"脈拍"+v.pulse+"回/分":""].filter(Boolean).join(" "); return t?("バイタル再測定 "+t):""; };
+  const _vExtra=(r)=>(r.item||"").indexOf("🩺")===0&&!_vUsed.has(r.id||r.ts)?_vLine(r):"";
+  const progText=recs.filter(r=>!isPhotoRec(r)&&!/^メニュー（[朝晩]）/.test(String(r.item||""))&&((r.item||"").indexOf("🩺")!==0||_vExtra(r))).map(r=>hm(r.ts)+" "+((r.item||"").indexOf("🩺")===0?_vExtra(r):r.item)).join("\n");
   const _findT=(re)=>{const r=recs.find(x=>re.test(x.item||""));return r?hm(r.ts):"";};
   const _vtext=(v)=>v.time?("測定"+v.time+" "+(v.temp?"体温"+v.temp+"℃ ":"")+(v.bp?"血圧"+v.bp+" ":"")+(v.pulse?"脈"+v.pulse+"回/分":"")).trim():"";
   const _mealRec=(which)=>{ for(let i=recs.length-1;i>=0;i--){ if(recs[i].meal===which) return recs[i]; } return null; };
@@ -1707,7 +1711,7 @@ function Nisshi({me,data,persist}){
     const jd=(ts)=>{ const d=new Date(ts); return (d.getMonth()+1)+"月"+d.getDate()+"日（"+"日月火水木金土"[d.getDay()]+"）"; };
     const period=inR?(jd(inR.ts)+" "+sm(inR.ts)+" 〜 "+(outR?(jd(outR.ts)+" "+sm(outR.ts)):"翌朝")):base.period;
     const lite=noAiForm==="lite"; const names=recItemNamesOf(data).filter(n=>n!=="様子・特記"&&n!=="メニュー").concat(["血糖値"]);
-    const program=lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():perfTidyLines(stripMenuLines(stripPhotoLines(progText)));
+    const program=lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const vx=_vExtra(r); if(vx){ out.push(hm(r.ts)+" "+vx); return; } const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():perfTidyLines(stripMenuLines(stripPhotoLines(progText)));
     const ov=nsTextOf(data,date,user); if(ov.nextRequest!=null) base.nextRequest=ov.nextRequest;
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
     const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
@@ -3306,7 +3310,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.238〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.239〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
