@@ -901,6 +901,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
     #mealPrintArea img{height:250mm !important;width:auto !important;max-width:100% !important;margin:0 auto !important;display:block !important;}
   }
 .fra{background:#FBF3F5;border:1px solid #EBC9D3;border-radius:12px;padding:8px 10px;margin:6px 0 8px}.fra-h{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:4px}.fra-r{display:flex;align-items:center;gap:8px;padding:3px 0}.fra-l{flex:1;font-size:14px}.fra-r button{width:40px;height:34px;border-radius:10px;border:1px solid #C9788F;background:#fff;color:#B25E77;font-size:20px;font-weight:700;line-height:1}.fra-r button:disabled{opacity:.35}.fra-v{min-width:52px;text-align:center;font-size:15px;color:#666}.fra-v.on{color:#B25E77}.pv-fill{margin:0 0 6px}.pv-fill.over{color:#C0392B;font-weight:600}
+.nm-miss{border:1.5px solid #E8A33D;background:#FFF8EC;border-radius:12px;padding:10px 12px;margin:10px 0}.nm-miss b{color:#A0641A;font-size:14px}.nm-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #F0D9B5;font-size:14px;flex-wrap:wrap}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -1010,7 +1011,28 @@ async function authHeaders(){ let a=authLoad(); if(!a) throw new Error("未ロ�
 const _net={bad:false,ls:new Set()}; function netSet(bad){ if(_net.bad!==bad){ _net.bad=bad; _net.ls.forEach(f=>{ try{ f(); }catch(e){} }); } }
 async function _fetchT(url,opts,ms){ if(!ms||typeof AbortController==="undefined") return fetch(url,opts); const ac=new AbortController(); const t=setTimeout(()=>ac.abort(),ms); try{ return await fetch(url,Object.assign({},opts,{signal:ac.signal})); } finally{ clearTimeout(t); } }
 async function authFetch(url,opts){ opts=opts||{}; const ms=opts.timeoutMs; delete opts.timeoutMs; const base=opts.headers||{}; opts.headers=Object.assign({}, await authHeaders(), base); let r; try{ r=await _fetchT(url,opts,ms); }catch(e){ netSet(true); throw e; } netSet(false); if(r.status===401){ try{ await sbRefresh(); opts.headers=Object.assign({}, await authHeaders(), base); r=await fetch(url,opts); }catch(e){} } return r; }
-async function resList(){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/residents?select=id,data,updated_at&order=updated_at.desc&limit=200`); if(!r.ok) throw new Error("res list "+r.status); return await r.json(); }
+async function resList(){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/residents?select=id,data,updated_at&order=updated_at.desc&limit=200`); if(!r.ok) throw new Error("res list "+r.status); const rows=await r.json(); try{ namesFromRes(rows); }catch(e){} return rows; }
+/* ver.238: 利用者の名前は「利用者情報」の氏名がいちばん正しい（大元）。
+   以前の書き方（誤字・空白なしなど）は、その利用者の aliases（別の書き方）として持ち、どこに出てきても正しい氏名に直す */
+const NAMES={list:[],pairs:[],ready:false,ls:new Set()};
+const nmStrip=(x)=>String(x==null?"":x).replace(/[\s\u3000]/g,"");
+function namesFromRes(rows){ const list=[], pairs=[]; (rows||[]).forEach(r=>{ const d=r&&r.data; if(!d||!d.name) return; const n=String(d.name).trim(); if(!n) return; list.push(n); (Array.isArray(d.aliases)?d.aliases:[]).forEach(a=>{ a=String(a||"").trim(); if(a&&nmStrip(a)!==nmStrip(n)) pairs.push({from:a,to:n}); }); });
+  const key=JSON.stringify([list,pairs]); const changed=key!==NAMES._key; NAMES.list=list; NAMES.pairs=pairs; NAMES.ready=true; NAMES._key=key; if(changed) NAMES.ls.forEach(f=>{ try{ f(); }catch(e){} }); }
+/* 名前1つを正しい氏名に（空白の有無も、元の書き方に合わせる） */
+function canonName(n){ if(n==null) return n; const s=String(n); const st=nmStrip(s); for(const p of NAMES.pairs){ if(st===nmStrip(p.from)) return /[\s\u3000]/.test(s)||s===p.from?p.to:nmStrip(p.to); } return s; }
+/* データ全体の中の、古い書き方の名前を正しい氏名に直す（キー・値・文章の中）。変わらなければ null */
+function nameFixDeep(obj){ if(!NAMES.pairs.length||!obj) return null; const reps=[]; NAMES.pairs.forEach(p=>{ reps.push([p.from,p.to]); const a=nmStrip(p.from), b=nmStrip(p.to); if(a!==p.from) reps.push([a,b]); });
+  let hit=false; const HAN=/[\u3400-\u9FFF\uF900-\uFAFF\u3005]/;
+  /* 前後が漢字のときは別の名前の一部（例「永井 圭」と「永井 圭子」）なので直さない */
+  const fixStr=(x)=>{ let y=x; for(const [a,b] of reps){ let i=y.indexOf(a); while(i>=0){ const pre=i>0?y[i-1]:"", nx=y[i+a.length]||""; if(!HAN.test(pre)&&!HAN.test(nx)){ y=y.slice(0,i)+b+y.slice(i+a.length); i=y.indexOf(a,i+b.length); } else i=y.indexOf(a,i+a.length); } } if(y!==x) hit=true; return y; };
+  const walk=(v)=>{ if(typeof v==="string") return (v.length>200000||v.startsWith("data:"))?v:fixStr(v); if(Array.isArray(v)) return v.map(walk); if(v&&typeof v==="object"){ const o={}; Object.keys(v).forEach(k=>{ const k2=fixStr(k); const val=walk(v[k]); if(k2!==k&&Object.prototype.hasOwnProperty.call(v,k2)){ o[k2]=(val&&typeof val==="object"&&!Array.isArray(val)&&v[k2]&&typeof v[k2]==="object")?Object.assign({},val,v[k2]):v[k2]; } else o[k2]=val; }); return o; } return v; };
+  const out=walk(obj); return hit?out:null; }
+/* サーバーに保存されている記録の利用者名も、古い書き方なら正しい氏名に書き換える（管理者の端末で実行） */
+async function recRenameServer(){ for(const p of NAMES.pairs){ for(const from of Array.from(new Set([p.from,nmStrip(p.from)]))){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/records?select=id,rec&rec->>user=eq.${encodeURIComponent(from)}&limit=1000`); if(!r.ok) continue; const rows=await r.json(); for(const x of rows){ if(x&&x.rec) await recUpdate(x.id,Object.assign({},x.rec,{user:canonName(x.rec.user)})); } } } }
+/* 記録1件の利用者名を正しい氏名に */
+function recCanon(r){ if(!r||!r.user||!NAMES.pairs.length) return r; const u=canonName(r.user); return u===r.user?r:Object.assign({},r,{user:u}); }
+/* 名前のずれ候補：利用者情報に無い名前で、正しい氏名と1字だけ違う（または空白だけ違う）もの */
+function nameNearMiss(n){ const s=nmStrip(n); if(!s) return null; let best=null, cnt=0; for(const c of NAMES.list){ const t=nmStrip(c); if(t===s) return null; if(t.length!==s.length||t.length<3) continue; let df=0; for(let i=0;i<t.length;i++) if(t[i]!==s[i]) df++; const sur=String(c).split(/[\s\u3000]/)[0]; if(df===1&&sur&&s.startsWith(nmStrip(sur))){ best=c; cnt++; } } return cnt===1?best:null; }
 async function resSave(id,data){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/residents`,{method:"POST",headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id,data,updated_at:new Date().toISOString()})}); if(!r.ok) throw new Error("res save "+r.status); }
 async function resDelete(id){ await authFetch(`${SUPABASE_URL}/rest/v1/residents?id=eq.${id}`,{method:"DELETE"}); }
 async function rfInsert(rec){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/resident_files`,{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify(rec)}); if(!r.ok) throw new Error("rf ins "+r.status); }
@@ -3076,8 +3098,18 @@ function App(){
   const [sbAuthed,setSbAuthed]=useState(()=>!SB_ON||!!authLoad());
   const lastFullRef=useRef(0);
   /* ver.195: opt.add=今この端末で保存した記録（すぐ画面に出す）／opt.light=増えた分だけ確認。10分に1回は全件で整合をとる */
-  const recView=(list)=>recMerge((list||[]).filter(r=>r&&!_recGone.has(r.id)),obRecs());
+  const recView=(list)=>recMerge((list||[]).filter(r=>r&&!_recGone.has(r.id)),obRecs()).map(recCanon);
   const refreshRecords=async(opt)=>{ if(!SB_ON) return; opt=opt||{}; setData(prev=>prev?Object.assign({},prev,{records:recView(recMerge(prev.records,opt.add||[]))}):prev); const light=(opt.light||opt.add)&&_recLastCreated&&(Date.now()-lastFullRef.current<600000); try{ if(light){ const since=new Date(new Date(_recLastCreated).getTime()-60000).toISOString(); const rows=await recFetchSince(since); if(rows.length) setData(prev=>prev?Object.assign({},prev,{records:recView(recMerge(prev.records,rows))}):prev); } else { const rows=await recFetch(); lastFullRef.current=Date.now(); _recGone.clear(); setData(prev=>prev?Object.assign({},prev,{records:recView(rows)}):prev); } }catch(e){} };
+  /* ver.238: 利用者情報の氏名をもとに、データの中の古い書き方の名前を直す（読み込み時・利用者情報が変わったとき） */
+  const [namesVer,setNamesVer]=useState(0);
+  useEffect(()=>{ const f=()=>setNamesVer(v=>v+1); NAMES.ls.add(f); return ()=>NAMES.ls.delete(f); },[]);
+  useEffect(()=>{ if(!SB_ON||!me) return; resList().catch(()=>{}); },[me]);
+  useEffect(()=>{ if(!data||!me||!NAMES.pairs.length) return; if(SB_ON&&!srvOkRef.current) return;
+    const t=Object.assign({},data); delete t.records; const fx=nameFixDeep(t); if(fx){ try{ persist(Object.assign({},fx,{records:data.records})); }catch(e){} }
+    else if((data.records||[]).some(r=>r&&r.user&&canonName(r.user)!==r.user)) setData(prev=>prev?Object.assign({},prev,{records:(prev.records||[]).map(recCanon)}):prev);
+    if(me.isAdmin&&SB_ON&&!recFixDone.current[NAMES._key]){ recFixDone.current[NAMES._key]=1; recRenameServer().catch(()=>{}); }
+  },[namesVer,me,data&&data.dayPlans,data&&data.matome,data&&data.nsPhotos]);
+  const recFixDone=useRef({});
   const planFixDone=useRef(false);
   useEffect(()=>{ if(planFixDone.current||!data||!me||!me.isAdmin) return; if(SB_ON&&!srvOkRef.current) return; const fx=planKeysFix(data); planFixDone.current=true; if(fx){ try{ persist(Object.assign({},data,fx)); }catch(e){} } },[data,me]);
   const [netBad,setNetBad]=useState(false); const [obN,setObN]=useState(()=>obLoad().length);
@@ -3274,7 +3306,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.237〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.238〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -3840,7 +3872,17 @@ function Residents({me,onLogout,data,persist}){
   const flash=(m)=>{ setToast(m); setTimeout(()=>setToast(""),1800); };
   const load=async()=>{ try{ setList(await resList()); }catch(e){ flash("読み込みに失敗しました"); setList([]); } };
   useEffect(()=>{ load(); },[]);
-  const save=async(id,data)=>{ try{ await resSave(id,data); await load(); setEdit(null); setSel({id,data}); flash("保存しました"); }catch(e){ flash("保存に失敗しました"); } };
+  /* ver.238: 氏名を直したときは、前の氏名を「別の書き方」として残し、アプリ中の名前を新しい氏名にそろえる */
+  const save=async(id,data)=>{ try{ const old=(list||[]).find(x=>x.id===id); const on=old&&old.data&&String(old.data.name||"").trim(); const nn=String((data&&data.name)||"").trim();
+      if(data&&nn){ let al=Array.isArray(data.aliases)?data.aliases.slice():[]; if(on&&nmStrip(on)!==nmStrip(nn)&&!al.includes(on)) al.push(on); al=al.filter(a=>nmStrip(a)!==nmStrip(nn)); data=Object.assign({},data,{aliases:al}); }
+      await resSave(id,data); await load(); setEdit(null); setSel({id,data}); flash(on&&nn&&nmStrip(on)!==nmStrip(nn)?"保存しました（アプリ中の「"+on+"」も「"+nn+"」に直します）":"保存しました"); }catch(e){ flash("保存に失敗しました"); } };
+  /* ver.238: 利用者情報に無い名前で、登録の氏名と1字だけ違うもの（誤字の可能性） */
+  const miss=useMemo(()=>{ if(!me.isAdmin||!list) return []; const seen={}; const add=(n)=>{ if(!n) return; n=String(n).trim(); if(!n||seen[n]!==undefined) return; seen[n]=nameNearMiss(n); };
+    Object.values(data.dayPlans||{}).forEach(p=>((p&&p.users)||[]).forEach(add)); (data.userList||[]).forEach(add); (data.records||[]).forEach(r=>r&&add(r.user)); ["matome","nextVisit","nsPhotos","nsFrame"].forEach(k=>Object.values(data[k]||{}).forEach(o=>Object.keys(o||{}).forEach(add)));
+    const ign=new Set(data.nameIgnore||[]); return Object.keys(seen).filter(k=>seen[k]&&!ign.has(k)).map(k=>({from:k,to:seen[k]})); },[list,data]);
+  const fixMiss=async(m)=>{ const row=(list||[]).find(x=>x.data&&String(x.data.name).trim()===m.to); if(!row) return; if(!confirm("「"+m.from+"」を、利用者情報の氏名「"+m.to+"」にそろえます。\n記録・日誌・利用予定など、アプリ中のすべてが「"+m.to+"」になります。よろしいですか？")) return;
+    try{ const al=Array.isArray(row.data.aliases)?row.data.aliases.slice():[]; if(!al.includes(m.from)) al.push(m.from); await resSave(row.id,Object.assign({},row.data,{aliases:al})); await load(); flash("「"+m.to+"」にそろえました"); }catch(e){ flash("そろえられませんでした"); } };
+  const ignMiss=(m)=>{ persist(Object.assign({},data,{nameIgnore:[...(data.nameIgnore||[]),m.from]})); };
   const del=async(id)=>{ if(!confirm("この利用者を削除しますか？"))return; try{ await resDelete(id); setSel(null); await load(); }catch(e){} };
   if(edit) return <ResidentForm init={edit} onCancel={()=>setEdit(null)} onSave={save} others={(list||[]).map(r=>r.data&&r.data.name).filter(Boolean)}/>;
   if(sel){ const cur=(list||[]).find(x=>x.id===sel.id)||sel; return <ResidentDetail me={me} data={data} persist={persist} res={cur} onBack={()=>setSel(null)} onEdit={()=>setEdit(cur)} onDel={()=>del(cur.id)} onChange={save}/>; }
@@ -3848,6 +3890,9 @@ function Residents({me,onLogout,data,persist}){
   return <Section title="利用者情報" note="認証済み。利用者を選ぶと詳細が見られます。">
     <div className="row-between"><button className="link-btn" onClick={onLogout}>専用ログアウト</button>{me.isAdmin&&<Btn onClick={()=>setEdit({id:"",data:{}})}>＋ 利用者を登録</Btn>}</div>
     <div className="composer" style={{marginTop:10}}><textarea rows={1} value={q} placeholder="名前で検索" onChange={e=>setQ(e.target.value)}/></div>
+    {miss.length>0&&<div className="nm-miss"><b>⚠️ 名前のずれ（利用者情報の氏名と1字ちがう名前があります）</b>
+      {miss.map(m=><div key={m.from} className="nm-row"><span>「{m.from}」→「{m.to}」</span><span><Btn onClick={()=>fixMiss(m)}>そろえる</Btn> <button className="link-btn" onClick={()=>ignMiss(m)}>別の人です</button></span></div>)}
+      <p className="tiny">利用者情報の氏名がいちばん正しい名前です。「そろえる」で、記録・日誌まとめ・利用予定などの名前がすべて利用者情報の氏名になります。</p></div>}
     {list===null&&<p className="empty">読み込み中…</p>}
     {list!==null&&items.length===0&&<p className="empty">該当がありません。</p>}
     <div className="res-grid">{items.map(r=>(<button key={r.id} className={"res-card"+((r.data&&r.data.allergy&&r.data.allergy.has)?" allergy":((r.data&&r.data.sex==="女性")?" female":((r.data&&r.data.sex==="男性")?" male":"")))} onClick={()=>setSel(r)}>
