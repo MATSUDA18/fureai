@@ -3315,7 +3315,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.241〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.242〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4178,11 +4178,13 @@ function Shifts({me,data,persist}){
   const swapAB=(sh)=>{ const to=sh.role==="A"?"B":"A"; const other=(data.shifts||[]).find(x=>x.date===sh.date&&x.id!==sh.id&&x.role===to); if(!confirm(sh.name+"さんを「夜勤"+to+"」に変更します"+(other?("。\n"+other.name+"さんは「夜勤"+sh.role+"」になります"):"")+"。よろしいですか？")) return; const chg={by:me.name,at:new Date().toISOString()}; const shifts=(data.shifts||[]).map(x=>x.id===sh.id?Object.assign({},x,{role:to,abChg:chg}):(other&&x.id===other.id?Object.assign({},x,{role:sh.role,abChg:chg}):x)); const dp=Object.assign({},data.dayPlans||{}); const cur=Object.assign({},dp[sh.date]||{}); const a=shifts.find(x=>x.date===sh.date&&x.role==="A"), b=shifts.find(x=>x.date===sh.date&&x.role==="B"); if(cur.s1||cur.s2||a||b){ cur.s1=a?a.name:""; cur.s2=b?b.name:""; dp[sh.date]=cur; } persist(Object.assign({},data,{shifts,dayPlans:dp})); };
   /* ver.199: 夜勤A／Bの回数集計 */
   const ymNow=iso(new Date()).slice(0,7); const fyNow=(()=>{ const n=new Date(); return (n.getMonth()+1)>=4?n.getFullYear():n.getFullYear()-1; })();
-  const [abMode,setAbMode]=useState("month"); const [abM,setAbM]=useState(ymNow); const [abFy,setAbFy]=useState(fyNow); const [abFrom,setAbFrom]=useState(()=>{ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return iso(d).slice(0,7); }); const [abTo,setAbTo]=useState(ymNow);
-  const abRange=abMode==="month"?[abM,abM]:abMode==="fy"?[abFy+"-04",(abFy+1)+"-03"]:(abFrom<=abTo?[abFrom,abTo]:[abTo,abFrom]);
-  const abStats=(()=>{ const first={}, cnt={}; (data.shifts||[]).forEach(x=>{ if(!x||!x.name||!x.date) return; const nm=String(x.name).trim(); const ym=x.date.slice(0,7); if(!first[nm]||ym<first[nm]) first[nm]=ym; /* ver.241: 夜勤だけの方（夜勤のみ）は夜勤Bとして数える */ const rl=x.role==="nightonly"?"B":x.role; if(rl!=="A"&&rl!=="B") return; if(ym<abRange[0]||ym>abRange[1]) return; const c=cnt[nm]||(cnt[nm]={A:0,B:0,help:!!x.help}); c[rl]++; }); const rows=Object.keys(cnt).map(nm=>({nm,A:cnt[nm].A,B:cnt[nm].B,help:cnt[nm].help,first:first[nm]})).sort((a,b)=>(b.A+b.B)-(a.A+a.B)||a.nm.localeCompare(b.nm,"ja")); return {rows,tA:rows.reduce((t,r)=>t+r.A,0),tB:rows.reduce((t,r)=>t+r.B,0)}; })();
+  const [abMode,setAbMode]=useState("month"); const [abM,setAbM]=useState(ymNow); const [abFy,setAbFy]=useState(fyNow); const [abFrom,setAbFrom]=useState(()=>{ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); const v=iso(d).slice(0,7); return v<"2026-10"?"2026-10":v; }); const [abTo,setAbTo]=useState(ymNow);
+  /* ver.242: 夜勤A・Bの集計は令和8年（2026年）10月以降の勤務だけを数える */
+  const AB_START="2026-10";
+  const abRange=(()=>{ const r=abMode==="month"?[abM,abM]:abMode==="fy"?[abFy+"-04",(abFy+1)+"-03"]:(abFrom<=abTo?[abFrom,abTo]:[abTo,abFrom]); return [r[0]<AB_START?AB_START:r[0], r[1]<AB_START?AB_START:r[1]]; })();
+  const abStats=(()=>{ const first={}, cnt={}; (data.shifts||[]).forEach(x=>{ if(!x||!x.name||!x.date) return; const nm=String(x.name).trim(); const ym=x.date.slice(0,7); if(ym<AB_START) return; if(!first[nm]||ym<first[nm]) first[nm]=ym; /* ver.241: 夜勤だけの方（夜勤のみ）は夜勤Bとして数える */ const rl=x.role==="nightonly"?"B":x.role; if(rl!=="A"&&rl!=="B") return; if(ym<abRange[0]||ym>abRange[1]) return; const c=cnt[nm]||(cnt[nm]={A:0,B:0,help:!!x.help}); c[rl]++; }); const rows=Object.keys(cnt).map(nm=>({nm,A:cnt[nm].A,B:cnt[nm].B,help:cnt[nm].help,first:first[nm]})).sort((a,b)=>(b.A+b.B)-(a.A+a.B)||a.nm.localeCompare(b.nm,"ja")); return {rows,tA:rows.reduce((t,r)=>t+r.A,0),tB:rows.reduce((t,r)=>t+r.B,0)}; })();
   const ymLabel=(ym)=>ym?(ym.slice(0,4)+"年"+Number(ym.slice(5))+"月"):"";
-  const fyList=(()=>{ const ys=new Set([fyNow]); (data.shifts||[]).forEach(x=>{ if(x&&x.date){ const y=+x.date.slice(0,4), m=+x.date.slice(5,7); ys.add(m>=4?y:y-1); } }); return Array.from(ys).sort((a,b)=>b-a); })();
+  const fyList=(()=>{ const ys=new Set([fyNow]); (data.shifts||[]).forEach(x=>{ if(x&&x.date&&x.date.slice(0,7)>=AB_START){ const y=+x.date.slice(0,4), m=+x.date.slice(5,7); ys.add(m>=4?y:y-1); } }); return Array.from(ys).sort((a,b)=>b-a); })();
   return <Section title="利用者予定／職員シフト" note="上段に利用者の予定、下段に職員の勤務予定を表示します。利用者予定は全職員が、職員シフトは管理者が登録できます。">
     <div className="week-nav">
       <Btn kind="ghost2" onClick={()=>setWeekStart(addDays(weekStart,-7))}>‹ 前の週</Btn>
@@ -4218,15 +4220,15 @@ function Shifts({me,data,persist}){
     <div className="ab-sum">
       <div className="ab-sum-h">🌙 夜勤A・Bの回数</div>
       <div className="ab-modes">{[["month","月"],["fy","年度"],["range","期間"]].map(([v,l])=><button key={v} className={"ab-mode"+(abMode===v?" on":"")} onClick={()=>setAbMode(v)}>{l}</button>)}</div>
-      {abMode==="month"&&<div className="ab-pick"><button className="link-btn" onClick={()=>{ const d=new Date(abM+"-01T00:00:00"); d.setMonth(d.getMonth()-1); setAbM(iso(d).slice(0,7)); }}>‹ 前月</button><input type="month" value={abM} onChange={e=>e.target.value&&setAbM(e.target.value)}/><button className="link-btn" onClick={()=>{ const d=new Date(abM+"-01T00:00:00"); d.setMonth(d.getMonth()+1); setAbM(iso(d).slice(0,7)); }}>次月 ›</button></div>}
+      {abMode==="month"&&<div className="ab-pick"><button className="link-btn" onClick={()=>{ const d=new Date(abM+"-01T00:00:00"); d.setMonth(d.getMonth()-1); const v=iso(d).slice(0,7); setAbM(v<AB_START?AB_START:v); }} disabled={abM<=AB_START}>‹ 前月</button><input type="month" min="2026-10" value={abM} onChange={e=>e.target.value&&setAbM(e.target.value)}/><button className="link-btn" onClick={()=>{ const d=new Date(abM+"-01T00:00:00"); d.setMonth(d.getMonth()+1); setAbM(iso(d).slice(0,7)); }}>次月 ›</button></div>}
       {abMode==="fy"&&<div className="ab-pick"><select value={abFy} onChange={e=>setAbFy(Number(e.target.value))}>{fyList.map(y=><option key={y} value={y}>{y}年度（{y}年4月〜{y+1}年3月）</option>)}</select></div>}
-      {abMode==="range"&&<div className="ab-pick"><input type="month" value={abFrom} onChange={e=>e.target.value&&setAbFrom(e.target.value)}/><span>〜</span><input type="month" value={abTo} onChange={e=>e.target.value&&setAbTo(e.target.value)}/></div>}
-      <div className="tiny" style={{margin:"4px 0 6px"}}>集計：{ymLabel(abRange[0])}{abRange[0]!==abRange[1]?("〜"+ymLabel(abRange[1])):""}（職員シフトに登録された「夜勤A」「夜勤B」の回数。「夜勤のみ」は夜勤Bとして数えます）</div>
+      {abMode==="range"&&<div className="ab-pick"><input type="month" min="2026-10" value={abFrom} onChange={e=>e.target.value&&setAbFrom(e.target.value)}/><span>〜</span><input type="month" min="2026-10" value={abTo} onChange={e=>e.target.value&&setAbTo(e.target.value)}/></div>}
+      <div className="tiny" style={{margin:"4px 0 6px"}}>集計：{ymLabel(abRange[0])}{abRange[0]!==abRange[1]?("〜"+ymLabel(abRange[1])):""}（令和8年10月以降に職員シフトに登録された「夜勤A」「夜勤B」の回数。「夜勤のみ」は夜勤Bとして数えます）</div>
       {abStats.rows.length===0?<p className="empty" style={{margin:"6px 0"}}>この期間の夜勤A・Bの登録はありません。</p>:<table className="tbl ab-tbl"><thead><tr><th>職員</th><th>夜勤A</th><th>夜勤B</th><th>合計</th><th>記録の始まり</th></tr></thead><tbody>
         {abStats.rows.map(r=><tr key={r.nm}><td className="ab-nm">{r.nm}{r.help&&<span className="proxy-tag">ヘルプ</span>}</td><td className="ab-n a">{r.A}</td><td className="ab-n b">{r.B}</td><td className="ab-n t">{r.A+r.B}</td><td className="ab-first">{ymLabel(r.first)}{r.first&&r.first>abRange[0]?<span className="ab-mid">途中から</span>:null}</td></tr>)}
         <tr className="ab-total"><td>合計</td><td className="ab-n a">{abStats.tA}</td><td className="ab-n b">{abStats.tB}</td><td className="ab-n t">{abStats.tA+abStats.tB}</td><td></td></tr>
       </tbody></table>}
-      <p className="tiny" style={{marginTop:6}}>「記録の始まり」は、その方の勤務（夜勤以外も含む）が職員シフトに初めて登録されている月です。集計期間の途中から始まった方には「途中から」と表示します。</p>
+      <p className="tiny" style={{marginTop:6}}>「記録の始まり」は、令和8年10月以降で、その方の勤務（夜勤以外も含む）が職員シフトに初めて登録されている月です。集計期間の途中から始まった方には「途中から」と表示します。</p>
     </div>
     <div style={{height:"60vh"}} aria-hidden="true"></div>
     {open&&<Modal title={editId?"シフトを編集":"シフトを追加"} tint="#C9788F" onClose={()=>{setOpen(false);setEditId(null);}}>
