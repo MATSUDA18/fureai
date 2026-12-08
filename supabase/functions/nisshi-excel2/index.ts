@@ -1,7 +1,6 @@
 // 利用日誌Excel（目印方式・写真対応）とひな形の管理。
 // 従来の nisshi-excel には一切触れない。ひな形は専用の場所（templates/nisshi_v2/）に置き、
 // ここに有効なひな形が無いときは 409 {legacy:true} を返してアプリ側が従来の出力を使う。
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import ExcelJS from "npm:exceljs@4.4.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fillMarked, scanMarkers, KNOWN_MARKERS } from "./core.ts";
@@ -23,7 +22,7 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 async function sha256hex(t: string) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join(""); }
 function b64ToBytes(s: string) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 
-serve(async (req) => {
+Deno.serve(async (req) => { // ver.237: 組み込みの Deno.serve（外部の std を読み込まない）
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const dl = async (path: string): Promise<Uint8Array | null> => { const r = await sb.storage.from(BUCKET).download(path); if (r.error || !r.data) return null; return new Uint8Array(await r.data.arrayBuffer()); };
