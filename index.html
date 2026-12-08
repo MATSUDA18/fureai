@@ -1602,7 +1602,7 @@ function Nisshi({me,data,persist}){
   const recText=recs.filter(r=>!isPhotoRec(r)).map(r=>hm(r.ts)+" "+r.item).join("\n");
   const nplan=(data.dayPlans||{})[date]||{}; const dayUsers=(nplan.users&&nplan.users.length)?nplan.users:USERS4;
   const _vitRecs=recs.filter(r=>(r.item||"").indexOf("🩺")===0);
-  const _pV=(r)=>{const s=r.item||"";const bp=s.match(/(\d{2,3})\s*mmHg\s*[\/／]\s*(\d{2,3})/)||s.match(/(\d{2,3})\s*[\/／]\s*(\d{2,3})/);const hr=s.match(/(\d{2,3})\s*回/);const tp=s.match(/体温\s*([\d.]+)/);return {time:hm(r.ts),bp:bp?(bp[1]+"/"+bp[2]):"",pulse:hr?hr[1]:"",temp:tp?tp[1]:""};};
+  const _pV=(r)=>{const s=r.item||"";const bp=s.match(/(\d{2,3})\s*mmHg\s*[\/／]\s*(\d{2,3})/)||s.match(/(\d{2,3})\s*[\/／]\s*(\d{2,3})/);const hr=s.match(/(\d{2,3})\s*回/);const tp=vitTemp(s);return {time:hm(r.ts),bp:bp?(bp[1]+"/"+bp[2]):"",pulse:hr?hr[1]:"",temp:tp};};
   /* ver.228: 上の段＝晩（12時以降）の測定、下の段＝朝（12時より前）の測定。無いときは空欄 */
   const _V0={time:"",bp:"",pulse:"",temp:""}; const _vEve=_vitRecs.filter(r=>new Date(r.ts).getHours()>=BIZ_CUT_H), _vMor=_vitRecs.filter(r=>new Date(r.ts).getHours()<BIZ_CUT_H);
   const _V1=_vEve.length?_pV(_vEve[0]):_V0;
@@ -2122,7 +2122,11 @@ function CropModal({src,onCancel,onDone}){
     <p className="tiny">指で範囲を動かす・2本指でつまんで拡大／縮小。回転後に端が切れるときは「－ 縮小」か「⤢ 全体表示」で全体を収められます。</p>
     <div className="row-end"><Btn kind="ghost2" onClick={onCancel}>キャンセル</Btn><Btn onClick={done}>この向き・範囲で決定</Btn></div></div></div></div>;
 }
-function parseVit(item){ const s=(item||"").match(/(\d+)mmHg\/(\d+)mmHg/)||[]; const p=(item||"").match(/(\d+)回\/分/)||[]; const t=(item||"").match(/体温([\d.]+)℃/)||[]; return {sys:s[1]||"",dia:s[2]||"",hr:p[1]||"",temp:t[1]||""}; }
+/* ver.240: 体温は「体温36.1℃」のほか、記録を直したときなどに数字だけ（例「36.1」「36.1℃」）で書かれていても読む */
+function vitTemp(str){ str=String(str||""); const a=str.match(/体温\s*[:：]?\s*(\d{2}(?:\.\d)?)/); if(a) return a[1]; const b=str.replace(/\d{2,3}\s*mmHg/g," ").match(/(?:^|[\s　\n])(3[4-9]\.\d|4[0-2]\.\d)\s*(?:℃|度)?(?=[\s　\n]|$)/); return b?b[1]:""; }
+/* 記録を直したときに体温を数字だけで書いても、「体温36.1℃」の形にそろえる */
+function vitNormalize(item){ const s=String(item||""); if(s.indexOf("🩺")!==0||/体温/.test(s)) return s; const t=vitTemp(s); if(!t) return s; return s.replace(new RegExp("[\\s　\\n]*"+t.replace(".","\\.")+"\\s*(?:℃|度)?(?=[\\s　\\n]|$)"),"").replace(/\s+$/,"")+" 体温"+t+"℃"; }
+function parseVit(item){ const s=(item||"").match(/(\d+)mmHg\/(\d+)mmHg/)||[]; const p=(item||"").match(/(\d+)回\/分/)||[]; return {sys:s[1]||"",dia:s[2]||"",hr:p[1]||"",temp:vitTemp(item)}; }
 function buildVitItem(v){ const parts=[]; if(v.sys&&v.dia) parts.push(v.sys+"mmHg/"+v.dia+"mmHg"); if(v.hr) parts.push(v.hr+"回/分"); if(v.temp) parts.push("体温"+v.temp+"℃"); return "🩺 "+parts.join(" "); }
 function vitAbn(v){ const sys=parseFloat(v.sys),dia=parseFloat(v.dia),temp=parseFloat(v.temp); return !!((v.sys&&sys>=140)||(v.dia&&dia>=90)||(v.temp&&temp>=37.5)); }
 function DayPlanModal({data,persist,date,onClose}){
@@ -2662,7 +2666,7 @@ function Records({me,data,persist,reload}){
   const delAllShown=async()=>{ if(!logFiltered.length){flash("削除する記録がありません");return;} if(!confirm("本当に削除して良いですか？\n表示中の記録 "+logFiltered.length+" 件をすべて削除します。（元に戻せません）"))return; if(!confirm("最終確認です。よろしいですか？"))return; try{ for(const r of logFiltered){ await recDelete(r.id); } await reload(); flash("削除しました"); }catch(e){ setErr("一括削除に失敗しました"); } };
   const openEditRec=(r)=>{ const d=new Date(r.ts); const base={id:r.id,user:r.user,abn:r.abn,thumb:r.thumb,photoId:r.photoId,by:r.by,edBy:r.edBy,y:d.getFullYear(),mo:d.getMonth()+1,da:d.getDate(),h:d.getHours(),mi:d.getMinutes(),item:r.item||""}; const isMeal=(r.meal!=null||r.mainLeft!=null||/^(夕食|朝食)[　 ]*主食/.test(r.item||"")); if(isMeal){ const it=r.item||""; const memo=it.includes("：")?it.split("：").slice(1).join("："):""; base.isMeal=true; base.meal=r.meal||(it.indexOf("朝食")===0?"朝":"晩"); base.mainLeft=(r.mainLeft==null?"":String(r.mainLeft)); base.sideLeft=(r.sideLeft==null?"":String(r.sideLeft)); base.memo=memo; } setEdRec(base); };
   const setER=(k,v)=>setEdRec(p=>Object.assign({},p,{[k]:v}));
-  const saveEditRec=async()=>{ const e=edRec; const ts=new Date(e.y,e.mo-1,e.da,e.h,e.mi,0).toISOString(); const rec={id:e.id,ts,user:e.user}; if(e.isMeal){ const lab=(v)=>(v===""||v==null)?"—":(Number(v)===0?"完食":v+"割残し"); rec.item=(e.meal==="朝"?"朝食":"夕食")+"　主食"+lab(e.mainLeft)+"／副食"+lab(e.sideLeft)+((e.memo||"").trim()?("："+e.memo.trim()):""); rec.meal=e.meal; rec.mainLeft=(e.mainLeft===""?null:Number(e.mainLeft)); rec.sideLeft=(e.sideLeft===""?null:Number(e.sideLeft)); } else { if(!(e.item||"").trim()){flash("内容を入力してください");return;} rec.item=e.item.trim(); } if(e.abn)rec.abn=true; if(e.thumb)rec.thumb=e.thumb; if(e.photoId)rec.photoId=e.photoId; if(e.by)rec.by=e.by; if(me&&me.name&&me.name!==e.by) rec.edBy=me.name; else if(e.edBy) rec.edBy=e.edBy; try{ await recUpdate(e.id,rec); await reload(); setEdRec(null); flash("修正しました"); }catch(err){ flash("修正に失敗しました"); } };
+  const saveEditRec=async()=>{ const e=edRec; const ts=new Date(e.y,e.mo-1,e.da,e.h,e.mi,0).toISOString(); const rec={id:e.id,ts,user:e.user}; if(e.isMeal){ const lab=(v)=>(v===""||v==null)?"—":(Number(v)===0?"完食":v+"割残し"); rec.item=(e.meal==="朝"?"朝食":"夕食")+"　主食"+lab(e.mainLeft)+"／副食"+lab(e.sideLeft)+((e.memo||"").trim()?("："+e.memo.trim()):""); rec.meal=e.meal; rec.mainLeft=(e.mainLeft===""?null:Number(e.mainLeft)); rec.sideLeft=(e.sideLeft===""?null:Number(e.sideLeft)); } else { if(!(e.item||"").trim()){flash("内容を入力してください");return;} rec.item=vitNormalize(e.item.trim()); } if(e.abn)rec.abn=true; if(e.thumb)rec.thumb=e.thumb; if(e.photoId)rec.photoId=e.photoId; if(e.by)rec.by=e.by; if(me&&me.name&&me.name!==e.by) rec.edBy=me.name; else if(e.edBy) rec.edBy=e.edBy; try{ await recUpdate(e.id,rec); await reload(); setEdRec(null); flash("修正しました"); }catch(err){ flash("修正に失敗しました"); } };
   const submitVit=async()=>{ const v=vit; const item=buildVitItem(v); if(item==="🩺 "){ flash("数値を入力してください"); return; } const abn=vitAbn(v); if(await pushRecords(item, abn?{abn:true}:null, useTime?bizTs():undefined)){ if(abn){ setVit(null); setValert(v.re?"second":"first"); } else { flash("バイタルを記録しました"); setVit(null); } } };
   const loadPhotos=async()=>{ if(!SB_ON){ setPhotos([]); return; } try{ setPhotos(await sbListPhotos(af,at)); }catch(e){ setPhotos([]); } };
   useEffect(()=>{ if(view==="album"){ setPhotos(null); loadPhotos(); } },[view,af,at]);
@@ -3310,7 +3314,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.239〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.240〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
