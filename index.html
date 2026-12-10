@@ -903,6 +903,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
 .fra{background:#FBF3F5;border:1px solid #EBC9D3;border-radius:12px;padding:8px 10px;margin:6px 0 8px}.fra-h{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:4px}.fra-r{display:flex;align-items:center;gap:8px;padding:3px 0}.fra-l{flex:1;font-size:14px}.fra-r button{width:40px;height:34px;border-radius:10px;border:1px solid #C9788F;background:#fff;color:#B25E77;font-size:20px;font-weight:700;line-height:1}.fra-r button:disabled{opacity:.35}.fra-v{min-width:52px;text-align:center;font-size:15px;color:#666}.fra-v.on{color:#B25E77}.pv-fill{margin:0 0 6px}.pv-fill.over{color:#C0392B;font-weight:600}
 .nm-miss{border:1.5px solid #E8A33D;background:#FFF8EC;border-radius:12px;padding:10px 12px;margin:10px 0}.nm-miss b{color:#A0641A;font-size:14px}.nm-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #F0D9B5;font-size:14px;flex-wrap:wrap}
 .chip.ab-b{background:#3B5BA9;color:#fff;font-weight:700;margin-left:-2px}
+.sup-buy{flex-basis:100%;font-size:12px;color:#6B5A60;margin-top:3px;line-height:1.5}.sup-buy b{color:#B0563A;font-weight:700}.shop-last{display:block;font-size:11px;color:#B0563A}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -2219,6 +2220,7 @@ function Handover({me,data,persist}){
           {me.isAdmin&&editSup&&<><button className="mini-key" onClick={()=>siMove(it.id,-1)}>↑</button><button className="mini-key" onClick={()=>siMove(it.id,1)}>↓</button><button className="mini-key" onClick={()=>setSupCatFor(it)} title="カテゴリー（複数可）">分類{scatsOf(it).length>1?("("+scatsOf(it).length+")"):""}</button><select className="cat-sel" title="売り場" value={secOf(it)} onChange={e=>setSection(it.id,e.target.value)}>{SHOP_SECTIONS.map(s=><option key={s} value={s}>{s}</option>)}</select></>}
           {me.isAdmin&&<button className="mini-del" onClick={()=>delItem(it.id)}>🗑</button>}
           {(it.note||"").trim()&&<div style={{flexBasis:"100%",fontSize:11.5,color:"#8A6B74",marginTop:2,whiteSpace:"pre-wrap"}}>📝 {it.note}</div>}
+          {buyLine(it)}
         </div>);
   const onNotePhoto=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f)return; if(!SB_ON){flash("共有DBが必要です");return;} try{ const id=uid()+"_"+Date.now(); const full=await compressImage(f,1200,0.7); const thumb=await compressImage(f,200,0.5); await sbInsertAttach({id,meta:{kind:"supply",name:f.name,type:"image",thumb},data:full,created:new Date().toISOString()}); persist(Object.assign({},data,{supplyNotePhotos:[...(data.supplyNotePhotos||[]),{id,name:f.name,thumb}]})); flash("写真を添付しました"); }catch(err){ flash("添付に失敗しました"); } };
   const delNotePhoto=async(a)=>{ if(!confirm("この写真を外しますか？"))return; try{ await sbDeleteAttach(a.id); }catch(e){} persist(Object.assign({},data,{supplyNotePhotos:(data.supplyNotePhotos||[]).filter(x=>x.id!==a.id)})); };
@@ -2248,15 +2250,23 @@ function Handover({me,data,persist}){
   const isVar=(it)=> it.variants && it.variants.length>0;
   const wvOf=(it)=> it.wantVariants ? it.wantVariants : (it.wantVariant?[it.wantVariant]:[]);
   const isWant=(it)=> isVar(it) ? wvOf(it).length>0 : !!it.want;
-  const toggleVariant=(it,v)=>{ const cur=wvOf(it); const has=cur.indexOf(v)>=0; const next=has?cur.filter(x=>x!==v):cur.concat([v]); const upd={wantVariants:next,wantVariant:undefined}; if(next.length>0&&cur.length===0){ upd.want=true; upd.wantBy=me.name; upd.wantAt=new Date().toISOString(); upd.done=false; upd.doneAt=null; } if(next.length===0){ upd.want=false; } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
-  const removeVariant=(it,v)=>{ const cur=wvOf(it); const next=cur.filter(x=>x!==v); const upd={wantVariants:next}; if(next.length===0){ upd.want=false; upd.done=true; upd.doneAt=new Date().toISOString(); } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
+  const toggleVariant=(it,v)=>{ const cur=wvOf(it); const has=cur.indexOf(v)>=0; const next=has?cur.filter(x=>x!==v):cur.concat([v]); const upd={wantVariants:next,wantVariant:undefined}; if(next.length>0&&cur.length===0){ upd.want=true; upd.wantBy=me.name; upd.wantAt=new Date().toISOString(); upd.done=false; upd.doneAt=null; upd.lastDoneAt=it.lastDoneAt||it.doneAt||null; } if(next.length===0){ upd.want=false; } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
+  const removeVariant=(it,v)=>{ const cur=wvOf(it); const next=cur.filter(x=>x!==v); const now=new Date().toISOString(); const upd=Object.assign({wantVariants:next},withBuy(it,now,v)); if(next.length===0){ upd.want=false; upd.done=true; upd.doneAt=now; } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
   const delItem=(id)=>{ if(!confirm("この品目を削除しますか？"))return; persist(Object.assign({},data,{supplyItems:items.filter(i=>i.id!==id)})); };
   const addVariant=(it)=>{ const nn=prompt("追加する種類の名前（例：ブルーベリー）",""); if(nn===null)return; const v=(nn||"").trim(); if(!v)return; const cur=it.variants||[]; if(cur.indexOf(v)>=0){ flash("「"+v+"」はすでにあります"); return; } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{variants:cur.concat([v])}):i)})); flash("種類「"+v+"」を追加しました"); };
   const delVariant=(it,v)=>{ if(!confirm("種類「"+v+"」を削除しますか？（この種類の希望・写真も消えます）"))return; const vars=(it.variants||[]).filter(x=>x!==v); const wv=wvOf(it).filter(x=>x!==v); const photos=Object.assign({},it.photos||{}); delete photos[v]; const photos2=Object.assign({},it.photos2||{}); delete photos2[v]; persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{variants:vars,wantVariants:wv,photos:photos,photos2:photos2,want:wv.length>0?i.want:false}):i)})); };
-  const toggleWant=(it)=>{ const now=new Date().toISOString(); const upd=it.want?{want:false}:{want:true,wantBy:me.name,wantAt:now,done:false,doneAt:null}; persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
+  /* ver.243: 購入（済）の履歴。補充を申請しても前回の購入日が消えないように lastDoneAt と buyLog に残す */
+  const buyLogOf=(it)=>{ const l=Array.isArray(it.buyLog)?it.buyLog.filter(x=>x&&x.at):[]; const ld=it.lastDoneAt||it.doneAt; if(ld&&!l.some(x=>x.at===ld)) l.push({at:ld}); return l.sort((a,b)=>a.at<b.at?-1:1); };
+  const withBuy=(it,at,v)=>{ const l=buyLogOf(it).concat([Object.assign({at},v?{v}:{})]).slice(-30); return {buyLog:l,lastDoneAt:at}; };
+  const keepLast=(it)=>({lastDoneAt:it.lastDoneAt||it.doneAt||null});
+  const dayDiff=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/86400000));
+  const buyInfo=(it)=>{ const l=buyLogOf(it); if(!l.length) return null; const last=l[l.length-1].at; const gaps=[]; for(let i=1;i<l.length;i++) gaps.push(dayDiff(l[i-1].at,l[i].at)); const avg=gaps.length?Math.round(gaps.reduce((x,y)=>x+y,0)/gaps.length):null; const wantNow=isWant(it)&&!it.done&&it.wantAt&&it.wantAt>last; return {last,lastV:l[l.length-1].v||"",count:l.length,avg,used:wantNow?dayDiff(last,it.wantAt):null,since:dayDiff(last,new Date().toISOString())}; };
+  const buyLine=(it)=>{ const b=buyInfo(it); if(!b) return null; return <div className="sup-buy">🧾 前回購入 {mdOnly(b.last)}{b.lastV?("（"+b.lastV+"）"):""}{b.used!=null?<b>　→ {b.used}日でなくなり補充申請</b>:(it.done?null:<span>　（{b.since}日前）</span>)}{b.avg!=null?<span>　／平均 約{b.avg}日ごと（{b.count}回）</span>:null}</div>; };
+  const toggleWant=(it)=>{ const now=new Date().toISOString(); const upd=it.want?{want:false}:Object.assign({want:true,wantBy:me.name,wantAt:now,done:false,doneAt:null},keepLast(it)); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
   const skipShop=(en)=>{ const it=en.it, v=en.v; const nm=it.name+(v?("（"+v+"）"):""); if(!confirm("「"+nm+"」を買い物リストから外しますか？\n（購入せずに外します。必要になったら、また補充品の一覧でチェックしてください）"))return; const now=new Date().toISOString(); let upd; if(v){ const next=wvOf(it).filter(x=>x!==v); upd={wantVariants:next,skipBy:me.name,skipAt:now,skipName:nm}; if(next.length===0) upd.want=false; } else { upd={want:false,skipBy:me.name,skipAt:now,skipName:nm}; } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); flash("「"+nm+"」を買い物リストから外しました"); };
-  const markDone=(it)=>{ persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{done:true,doneAt:new Date().toISOString(),want:false,wantVariants:[]}):i)})); };
-  const clearDone=(it)=>{ persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{done:false,doneAt:null}):i)})); };
+  const markDone=(it)=>{ const now=new Date().toISOString(); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{done:true,doneAt:now,want:false,wantVariants:[]},withBuy(i,now)):i)})); };
+  /* 「戻す」：いま付けた済の分を履歴からも外す */
+  const clearDone=(it)=>{ const l=buyLogOf(it).filter(x=>x.at!==it.doneAt); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{done:false,doneAt:null,buyLog:l,lastDoneAt:l.length?l[l.length-1].at:null}):i)})); };
   const saveNote=()=>{ persist(Object.assign({},data,{supplyNote:note})); flash("備考を保存しました"); };
   return <Section title="申し送り・補充品" note="">
     <div className="tl-modes" style={{marginBottom:12}}>
@@ -2299,7 +2309,7 @@ function Handover({me,data,persist}){
               <button className="shop-check" onClick={()=>en.v?removeVariant(en.it,en.v):markDone(en.it)} title="買えた（済にする）">○</button>
               {ph?<img className="shop-thumb" src={ph} alt="" onClick={()=>setAv({data:ph,meta:{type:"image"}})}/>:<button className="shop-noimg" title="写真を登録" onClick={()=>{setSupPhotoFor({id:en.it.id,v:en.v||null});supFileRef.current&&supFileRef.current.click();}}>📷<span className="shop-noimg-t">登録</span></button>}{ph&&ph2&&<img className="shop-thumb" src={ph2} alt="" onClick={()=>setAv({data:ph2,meta:{type:"image"}})}/>}
               <div className="shop-main"><span className="shop-name">{en.it.name}{en.v?("（"+en.v+"）"):""}</span>{note&&<span className="shop-note">📝 {note}</span>}</div>
-              <span className="shop-meta">希望{mdOnly(en.it.wantAt)}{en.it.wantBy?("・"+en.it.wantBy):""}</span>
+              <span className="shop-meta">希望{mdOnly(en.it.wantAt)}{en.it.wantBy?("・"+en.it.wantBy):""}{(()=>{ const b=buyInfo(en.it); return b?<span className="shop-last">前回{mdOnly(b.last)}{b.used!=null?("・"+b.used+"日"):""}</span>:null; })()}</span>
               <button className="shop-skip" onClick={()=>skipShop(en)} title="不要としてリストから外す（購入しない）">✕<span>不要</span></button>
             </div>);})}
           </div>))}
@@ -3315,7 +3325,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.242〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.243〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
