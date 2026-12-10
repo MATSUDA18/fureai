@@ -905,6 +905,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
 .chip.ab-b{background:#3B5BA9;color:#fff;font-weight:700;margin-left:-2px}
 .sup-buy{flex-basis:100%;font-size:12px;color:#6B5A60;margin-top:3px;line-height:1.5}.sup-buy b{color:#B0563A;font-weight:700}.shop-last{display:block;font-size:11px;color:#B0563A}
 .sup-hist-btn{font-size:12px;padding:3px 8px;color:#B0563A;border-color:#E8C4B4}.hist-tbl td,.hist-tbl th{padding:6px 6px;font-size:13px;vertical-align:top}.hist-tbl tr.cur td{background:#FFF8EC}.hist-avg{margin:8px 0 4px;font-size:13px;color:#5A4A50}.hist-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}.hist-add input{padding:6px;border:1px solid #F0D3DB;border-radius:8px}
+.line-send{display:inline-flex;align-items:center;gap:2px;background:#06C755;color:#fff;border:none;border-radius:999px;padding:3px 8px 3px 5px;font-size:11.5px;font-weight:800;letter-spacing:.3px;line-height:1.2;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15)}.line-send .ls-b{font-size:12px;filter:grayscale(1) brightness(2.2)}.line-send:active{transform:scale(.96)}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -2922,7 +2923,7 @@ function Records({me,data,persist,reload}){
         {r.thumb&&<img className="rec-thumb noSave" draggable={false} onContextMenu={e=>e.preventDefault()} src={r.thumb} alt="写真" onClick={()=>openFull(r.photoId)}/>}
         <span className={"rec-item"+(r.abn?" abn":"")}>{r.item}</span>
         <span className="rec-acts">{(r.by||r.edBy)&&<span className="rec-by" title={(r.by?("入力："+r.by):"")+(r.edBy?("　修正補足："+r.edBy):"")}>{r.by?shortBy(r.by):""}{r.edBy&&<span className="rec-ed">{r.by?<br/>:null}修正補足:{shortBy(r.edBy)}</span>}</span>}
-        {isMealRec(r)&&<button className="mini-key" title="LINEなどに送る" onClick={()=>openMealShare(r)}>📤</button>}<button className="mini-key" onClick={()=>openEditRec(r)}>✏️</button><button className="mini-del" onClick={()=>delRec(r.id)}>🗑</button></span></div>; })();
+        {isMealRec(r)?<button className="line-send" title="LINEなどに送る" onClick={()=>openMealShare(r)}><span className="ls-b">💬</span>LINE</button>:(r.photoId&&<button className="line-send" title="この写真をLINEなどに送る" onClick={()=>openFull(r.photoId)}><span className="ls-b">💬</span>LINE</button>)}<button className="mini-key" onClick={()=>openEditRec(r)}>✏️</button><button className="mini-del" onClick={()=>delRec(r.id)}>🗑</button></span></div>; })();
         const rowSel=(!r.__msg&&selMode)?<label key={r.id} className={"bulk-pick"+(selIds.indexOf(r.id)>=0?" on":"")}><input type="checkbox" checked={selIds.indexOf(r.id)>=0} onChange={()=>togSel(r.id)}/>{row}</label>:row;
         return grp&&!selMode?<React.Fragment key={"g_"+r.id}><button className="bulk-grp" onClick={()=>openBulk(grp)}>📝 {hm(r.ts)} の{grp.length}件をまとめて編集</button>{rowSel}</React.Fragment>:rowSel; }); })()}</div>
       {(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)).length>0&&<details className="mt-wrap" open><summary>📝 最後の業務：ご家族に送る利用日誌の【利用のご様子のまとめ】を記入してください <b>{(()=>{ const us=(sel.length?sel:dayUsers).filter(u=>dayUsers.includes(u)); const d=us.filter(u=>{ const m=matomeOf(data,effDate,u); return m&&m.status==="done"; }).length; return "（完成 "+d+"／"+us.length+"）"; })()}</b></summary>
@@ -3051,7 +3052,7 @@ function Records({me,data,persist,reload}){
       <div className="row-end" style={{marginTop:6}}><Btn kind="ghost2" onClick={goalNext}>あとで</Btn><Btn onClick={goalSave}>{gaBusy?"記録中…":"記録する"}</Btn></div>
     </div>; })()}
     {mealAsk&&<div className="meal-ask"><span>🍽 食事開始を記録しました</span><Btn onClick={()=>{setMealAsk(null); const mt=mealSlotOfTs(new Date().toISOString()); setMpOpen((mt&&mt.ds)||effDate);}}>📷 食事の写真</Btn><button className="meal-ask-x" onClick={()=>setMealAsk(null)} aria-label="閉じる">✕</button></div>}
-    {mShare&&<Modal title={"📤 LINEなどに送る（"+(mShare.slot==="b"?"朝食":"夕食")+"）"} tint="#C9788F" onClose={()=>{ msMenuSave(); setMShare(null); }}>
+    {mShare&&<Modal title={"💬 LINEなどに送る（"+(mShare.slot==="b"?"朝食":"夕食")+"）"} tint="#C9788F" onClose={()=>{ msMenuSave(); setMShare(null); }}>
       {mShare.loading?<p className="tiny">写真を読み込んでいます…</p>:(mShare.src?<img className="canSave" src={mShare.src} style={{width:"100%",borderRadius:12}} alt="食事の写真"/>:<p className="tiny" style={{color:"#B07A2E"}}>この{mShare.slot==="b"?"朝食":"夕食"}の写真はありません。メニューの文だけを送れます（写真は食事記録カレンダーか、記録の「📷 食事」で登録できます）。</p>)}
       {!mShare.loading&&<div className="ms-tools">
         {mShare.src&&<button className="crop-tool" onClick={()=>setMsEdit("crop")}>✂️ 切り取り・回転</button>}
@@ -3344,7 +3345,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.246〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.247〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4623,7 +4624,7 @@ function PhotoShare({src,name,text}){
   if(!src&&!text) return null;
   return <div className="pshare">
     {text&&<div className="pshare-txt">{text}</div>}
-    <div className="pshare-b"><Btn onClick={share}>{text?(src?"📤 写真とメニューを送る":"📤 メニューを送る"):"📤 LINEなどに送る"}</Btn>{text&&<Btn kind="ghost2" onClick={copyTxt}>📋 文をコピー</Btn>}{src&&<Btn kind="ghost2" onClick={copy}>📋 {text?"写真をコピー":"コピー"}</Btn>}{src&&<Btn kind="ghost2" onClick={save}>⬇ 端末に保存</Btn>}</div>
+    <div className="pshare-b"><Btn onClick={share}>{text?(src?"💬 写真とメニューをLINEなどに送る":"💬 メニューをLINEなどに送る"):"💬 LINEなどに送る"}</Btn>{text&&<Btn kind="ghost2" onClick={copyTxt}>📋 文をコピー</Btn>}{src&&<Btn kind="ghost2" onClick={copy}>📋 {text?"写真をコピー":"コピー"}</Btn>}{src&&<Btn kind="ghost2" onClick={save}>⬇ 端末に保存</Btn>}</div>
     {text&&<p className="tiny" style={{margin:"5px 0 0"}}>LINEに文だけを送るときは <a href={"https://line.me/R/share?text="+encodeURIComponent(text)} target="_blank" rel="noopener">LINEで文を送る</a></p>}
     {msg&&<p className={"pshare-m"+(msg.indexOf("✅")===0?"":" warn")}>{msg}</p>}
     <p className="tiny" style={{margin:"5px 0 0"}}>iPhone・Androidのどちらでも使えます。{src?"写真を長押ししても、コピー・保存できます。利用者のお顔など個人が分かる写真を送るときは、送り先にご注意ください。":""}</p>
