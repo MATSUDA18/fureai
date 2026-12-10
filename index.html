@@ -904,6 +904,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
 .nm-miss{border:1.5px solid #E8A33D;background:#FFF8EC;border-radius:12px;padding:10px 12px;margin:10px 0}.nm-miss b{color:#A0641A;font-size:14px}.nm-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #F0D9B5;font-size:14px;flex-wrap:wrap}
 .chip.ab-b{background:#3B5BA9;color:#fff;font-weight:700;margin-left:-2px}
 .sup-buy{flex-basis:100%;font-size:12px;color:#6B5A60;margin-top:3px;line-height:1.5}.sup-buy b{color:#B0563A;font-weight:700}.shop-last{display:block;font-size:11px;color:#B0563A}
+.sup-hist-btn{font-size:12px;padding:3px 8px;color:#B0563A;border-color:#E8C4B4}.hist-tbl td,.hist-tbl th{padding:6px 6px;font-size:13px;vertical-align:top}.hist-tbl tr.cur td{background:#FFF8EC}.hist-avg{margin:8px 0 4px;font-size:13px;color:#5A4A50}.hist-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}.hist-add input{padding:6px;border:1px solid #F0D3DB;border-radius:8px}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -2181,7 +2182,7 @@ function Handover({me,data,persist}){
   const [toast,setToast]=useState(""); const flash=(m)=>{setToast(m);setTimeout(()=>setToast(""),1600);};
   const [showStatus,setShowStatus]=useState(null);
   const [newItem,setNewItem]=useState(""); const [note,setNote]=useState(data.supplyNote||""); const [noteOpen,setNoteOpen]=useState(false);
-  const [noteItem,setNoteItem]=useState(null);
+  const [noteItem,setNoteItem]=useState(null); const [histFor,setHistFor]=useState(null); const [histAdd,setHistAdd]=useState("");
   const saveItemNote=()=>{ const e=noteItem; persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===e.id?Object.assign({},i,{note:(e.text||"").trim()}):i)})); setNoteItem(null); };
   const [openSupCats,setOpenSupCats]=useState({}); const [editSup,setEditSup]=useState(false); const [shopOpen,setShopOpen]=useState(true);
   const SHOP_SECTIONS=["野菜・果物","肉・魚","冷蔵（乳製品・豆腐）","冷凍","パン","米・乾物・缶詰","調味料","お菓子・飲料","日用品・衛生","洗剤・掃除用品","ホームセンター（資材・工具）","その他"];
@@ -2214,6 +2215,7 @@ function Handover({me,data,persist}){
           {!isVar(it)&&it.photo&&!it.photo2&&<button className="mini-key" onClick={()=>supPick(it.id,null,1)} title="2枚目の写真を追加">＋📷</button>}
           {!isVar(it)&&<button className="mini-key" onClick={()=>addVariant(it)} title="種類を追加">＋種類</button>}
           <button className="mini-key" onClick={()=>setNoteItem({id:it.id,text:it.note||""})} title="この品のメモ">📝{(it.note||"").trim()?"✓":""}</button>
+          <button className="mini-key sup-hist-btn" onClick={()=>{setHistFor(it.id);setHistAdd("");}} title="購入履歴">🧾 購入履歴</button>
           {it.done?<span className="sup-done">済 {dt(it.doneAt)}</span>:(isWant(it)?<span className="sup-want">希望 {mdOnly(it.wantAt)} {it.wantBy}{isVar(it)&&wvOf(it).length?"（"+wvOf(it).join("・")+"）":""}</span>:null)}
           {me.isAdmin&&isWant(it)&&!it.done&&<button className="btn ghost2" onClick={()=>markDone(it)}>済</button>}
           {me.isAdmin&&it.done&&<button className="link-btn" onClick={()=>clearDone(it)}>戻す</button>}
@@ -2262,6 +2264,12 @@ function Handover({me,data,persist}){
   const dayDiff=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/86400000));
   const buyInfo=(it)=>{ const l=buyLogOf(it); if(!l.length) return null; const last=l[l.length-1].at; const gaps=[]; for(let i=1;i<l.length;i++) gaps.push(dayDiff(l[i-1].at,l[i].at)); const avg=gaps.length?Math.round(gaps.reduce((x,y)=>x+y,0)/gaps.length):null; const wantNow=isWant(it)&&!it.done&&it.wantAt&&it.wantAt>last; return {last,lastV:l[l.length-1].v||"",count:l.length,avg,used:wantNow?dayDiff(last,it.wantAt):null,since:dayDiff(last,new Date().toISOString())}; };
   const buyLine=(it)=>{ const b=buyInfo(it); if(!b) return null; return <div className="sup-buy">🧾 前回購入 {mdOnly(b.last)}{b.lastV?("（"+b.lastV+"）"):""}{b.used!=null?<b>　→ {b.used}日でなくなり補充申請</b>:(it.done?null:<span>　（{b.since}日前）</span>)}{b.avg!=null?<span>　／平均 約{b.avg}日ごと（{b.count}回）</span>:null}</div>; };
+  /* ver.244: 購入履歴。購入日・次の購入までの日数・その間に利用した利用者の人数（利用予定にある延べ人数と実人数） */
+  const ymdOf=(ts)=>iso(new Date(ts));
+  const usersBetween=(d1,d2)=>{ const dp=data.dayPlans||{}; let nobe=0; const uniq=new Set(); Object.keys(dp).forEach(k=>{ if(k>=d1&&k<d2){ const us=((dp[k]||{}).users||[]).filter(Boolean); nobe+=us.length; us.forEach(u=>uniq.add(nmStrip(u))); } }); return {nobe,jitsu:uniq.size}; };
+  const histRows=(it)=>{ const l=buyLogOf(it); const today=iso(addDays(new Date(),1)); return l.map((x,i)=>{ const nx=l[i+1]; const d1=ymdOf(x.at), d2=nx?ymdOf(nx.at):today; const u=usersBetween(d1,d2); return {at:x.at,v:x.v||"",days:nx?dayDiff(x.at,nx.at):null,since:nx?null:dayDiff(x.at,new Date().toISOString()),nobe:u.nobe,jitsu:u.jitsu,cur:!nx}; }).reverse(); };
+  const histDel=(it,at)=>{ if(!confirm(mdOnly(at)+" の購入を履歴から消しますか？")) return; const l=buyLogOf(it).filter(x=>x.at!==at); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{buyLog:l,lastDoneAt:l.length?l[l.length-1].at:null},(i.doneAt===at?{doneAt:null,done:false}:{})):i)})); };
+  const histAddDo=(it)=>{ if(!histAdd) return; const at=new Date(histAdd+"T12:00:00").toISOString(); if(buyLogOf(it).some(x=>ymdOf(x.at)===histAdd)){ flash("その日の購入はすでにあります"); return; } const l=buyLogOf(it).concat([{at,manual:me.name}]).sort((a,b)=>a.at<b.at?-1:1); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{buyLog:l,lastDoneAt:l[l.length-1].at}):i)})); setHistAdd(""); flash("購入日を追加しました"); };
   const toggleWant=(it)=>{ const now=new Date().toISOString(); const upd=it.want?{want:false}:Object.assign({want:true,wantBy:me.name,wantAt:now,done:false,doneAt:null},keepLast(it)); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); };
   const skipShop=(en)=>{ const it=en.it, v=en.v; const nm=it.name+(v?("（"+v+"）"):""); if(!confirm("「"+nm+"」を買い物リストから外しますか？\n（購入せずに外します。必要になったら、また補充品の一覧でチェックしてください）"))return; const now=new Date().toISOString(); let upd; if(v){ const next=wvOf(it).filter(x=>x!==v); upd={wantVariants:next,skipBy:me.name,skipAt:now,skipName:nm}; if(next.length===0) upd.want=false; } else { upd={want:false,skipBy:me.name,skipAt:now,skipName:nm}; } persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,upd):i)})); flash("「"+nm+"」を買い物リストから外しました"); };
   const markDone=(it)=>{ const now=new Date().toISOString(); persist(Object.assign({},data,{supplyItems:items.map(i=>i.id===it.id?Object.assign({},i,{done:true,doneAt:now,want:false,wantVariants:[]},withBuy(i,now)):i)})); };
@@ -2356,6 +2364,16 @@ function Handover({me,data,persist}){
       <div className="row-end" style={{marginTop:12}}><Btn onClick={()=>{setSupCatFor(null);setNewCatIn("");}}>閉じる</Btn></div>
     </Modal>;})()}
     {supCrop&&<CropModal src={supCrop.src} onCancel={()=>setSupCrop(null)} onDone={applySupCrop}/>}
+    {histFor&&(()=>{ const it=items.find(i=>i.id===histFor); if(!it) return null; const rows=histRows(it); const done=rows.filter(r=>r.days!=null); const avgD=done.length?Math.round(done.reduce((t,r)=>t+r.days,0)/done.length):null; const avgU=done.length?Math.round(done.reduce((t,r)=>t+r.nobe,0)/done.length*10)/10:null;
+      return <Modal title={"🧾 購入履歴："+it.name} tint="#B0563A" onClose={()=>setHistFor(null)}>
+        {rows.length===0?<p className="empty">まだ購入の記録がありません。買い物リストで「○」（済）を押すと記録されます。</p>:<>
+        <table className="tbl hist-tbl"><thead><tr><th>購入日</th><th>次の購入まで</th><th>その間の利用者</th>{me.isAdmin&&<th></th>}</tr></thead><tbody>
+          {rows.map(r=><tr key={r.at} className={r.cur?"cur":""}><td>{fmtDate(ymdOf(r.at))}{r.v?<div className="tiny">（{r.v}）</div>:null}</td><td>{r.days!=null?<b>{r.days}日</b>:<span className="tiny">使用中（{r.since}日目）</span>}</td><td><b>延べ{r.nobe}人</b><div className="tiny">実人数{r.jitsu}人</div></td>{me.isAdmin&&<td><button className="mini-del" onClick={()=>histDel(it,r.at)}>🗑</button></td>}</tr>)}
+        </tbody></table>
+        {avgD!=null&&<p className="hist-avg">平均：約<b>{avgD}日</b>ごとに購入／1回の購入で利用者 延べ約<b>{avgU}人</b>分</p>}</>}
+        <p className="tiny">「その間の利用者」は、購入日から次の購入日の前日までの利用予定にいる利用者の数です（延べ＝毎日の人数の合計、実人数＝重ならない人数）。使用中の行は今日までの数です。</p>
+        {me.isAdmin&&<div className="hist-add"><span className="tiny">過去の購入日を追加：</span><input type="date" value={histAdd} onChange={e=>setHistAdd(e.target.value)}/><Btn kind="ghost2" onClick={()=>histAddDo(it)}>追加</Btn></div>}
+      </Modal>; })()}
     {noteItem&&<Modal title={"📝 メモ："+((items.find(i=>i.id===noteItem.id)||{}).name||"")} tint="#C9788F" onClose={()=>setNoteItem(null)}>
       <p className="hint">この品目だけのメモです（例：「●●スーパーの方が安い」「青いパッケージの方」など）。</p>
       <Area label="" rows={3} value={noteItem.text} onChange={e=>setNoteItem(p=>Object.assign({},p,{text:e.target.value}))} placeholder="この品目のメモ"/>
@@ -3325,7 +3343,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.243〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.244〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
