@@ -2554,7 +2554,8 @@ function Records({me,data,persist,reload}){
   const onMealCam=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; const t=mcTarget.current; if(!f||!t) return; setMcBusy(true); try{ const img=await compressImage(f,640,0.6); addMealImg(t.ds,t.slot,img); flash("✓ "+(t.slot==="b"?"朝食":"夕食")+"の写真を保存しました"); }catch(err){ flash("写真を読み込めませんでした。もう一度お試しください"); } setMcBusy(false); };
   const openSlotShare=async(ds,slot,ph)=>{ const v=mealView(ds)[slot==="b"?"breakfast":"dinner"]; const menu=(v&&v.menu)||mealMenuOf(data,ds,slot); const st={ds,slot,text:mealShareText(slot,menu,mealStaffOf(data,ds,slot)),src:ph&&ph.src||"",loading:!!(ph&&ph.photoId)}; setMShare(st); if(ph&&ph.photoId){ let src=""; try{ const p=await sbPhotoFull(ph.photoId); src=(p&&p.image)||""; }catch(e){} setMShare(Object.assign({},st,{src:src||ph.thumb||"",loading:false})); } };
   const [mShare,setMShare]=useState(null); const [msEdit,setMsEdit]=useState(""); const msPickRef=useRef(null);
-  const isMealRec=(r)=>/^(メニュー（(晩|朝)）|食事|📷 写真（食事）|(夕食|朝食)[　 ]*(主食|副食|完食|開始|終了|[：:（(]))/.test(String(r&&r.item||""));
+  /* ver.246: 「📷 写真（食事メニュー）」や、本文に「食事開始／食事終了」がある記録にも📤（LINEなどに送る）を出す */
+  const isMealRec=(r)=>{ const t=String(r&&r.item||""); return /^(メニュー（(晩|朝)）|食事|📷 写真（(食事|夕食|朝食)[^）]*）|(夕食|朝食)[　 ]*(主食|副食|完食|開始|終了|[：:（(]))/.test(t)||/食事(開始|終了)/.test(t); };
   const openMealShare=async(r)=>{ const it=String(r.item||""); let x=mealSlotOfTs(r.ts); if(!x) return; if(/^メニュー（晩）|^夕食[　 ]*(主食|副食|完食|開始|終了|[：:（(])/.test(it)) x={ds:recBizDay(r.ts)||x.ds,slot:"d"}; else if(/^メニュー（朝）|^朝食[　 ]*(主食|副食|完食|開始|終了|[：:（(])/.test(it)) x={ds:recBizDay(r.ts)||x.ds,slot:"b"};
     const v=mealView(x.ds)[x.slot==="b"?"breakfast":"dinner"]; const menu=(v&&v.menu)||mealMenuOf(data,x.ds,x.slot); const stf=mealStaffOf(data,x.ds,x.slot); const st={ds:x.ds,slot:x.slot,menu:menu||"",menu0:menu||"",staff:stf,text:mealShareText(x.slot,menu,stf),src:"",loading:true}; setMShare(st);
     let src=""; try{ if(r.photoId){ const p=await sbPhotoFull(r.photoId); src=(p&&p.image)||""; } if(!src&&v&&v.imgs&&v.imgs.length) src=v.imgs[0]; if(!src&&v&&v.rec&&v.rec.length){ const p=await sbPhotoFull(v.rec[0].id); src=(p&&p.image)||""; } }catch(e){}
@@ -3343,7 +3344,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.245〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.246〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
