@@ -2368,10 +2368,10 @@ function Handover({me,data,persist}){
       return <Modal title={"🧾 購入履歴："+it.name} tint="#B0563A" onClose={()=>setHistFor(null)}>
         {rows.length===0?<p className="empty">まだ購入の記録がありません。買い物リストで「○」（済）を押すと記録されます。</p>:<>
         <table className="tbl hist-tbl"><thead><tr><th>購入日</th><th>次の購入まで</th><th>その間の利用者</th>{me.isAdmin&&<th></th>}</tr></thead><tbody>
-          {rows.map(r=><tr key={r.at} className={r.cur?"cur":""}><td>{fmtDate(ymdOf(r.at))}{r.v?<div className="tiny">（{r.v}）</div>:null}</td><td>{r.days!=null?<b>{r.days}日</b>:<span className="tiny">使用中（{r.since}日目）</span>}</td><td><b>延べ{r.nobe}人</b><div className="tiny">実人数{r.jitsu}人</div></td>{me.isAdmin&&<td><button className="mini-del" onClick={()=>histDel(it,r.at)}>🗑</button></td>}</tr>)}
+          {rows.map(r=><tr key={r.at} className={r.cur?"cur":""}><td>{fmtDate(ymdOf(r.at))}{r.v?<div className="tiny">（{r.v}）</div>:null}</td><td>{r.days!=null?<b>{r.days}日</b>:<span className="tiny">使用中（{r.since}日目）</span>}</td><td><b>延べ{r.nobe}人</b></td>{me.isAdmin&&<td><button className="mini-del" onClick={()=>histDel(it,r.at)}>🗑</button></td>}</tr>)}
         </tbody></table>
         {avgD!=null&&<p className="hist-avg">平均：約<b>{avgD}日</b>ごとに購入／1回の購入で利用者 延べ約<b>{avgU}人</b>分</p>}</>}
-        <p className="tiny">「その間の利用者」は、購入日から次の購入日の前日までの利用予定にいる利用者の数です（延べ＝毎日の人数の合計、実人数＝重ならない人数）。使用中の行は今日までの数です。</p>
+        <p className="tiny">「その間の利用者」は、購入日から次の購入日の前日までの利用予定にいる利用者の数です（延べ人数＝毎日の人数の合計）。使用中の行は今日までの数です。</p>
         {me.isAdmin&&<div className="hist-add"><span className="tiny">過去の購入日を追加：</span><input type="date" value={histAdd} onChange={e=>setHistAdd(e.target.value)}/><Btn kind="ghost2" onClick={()=>histAddDo(it)}>追加</Btn></div>}
       </Modal>; })()}
     {noteItem&&<Modal title={"📝 メモ："+((items.find(i=>i.id===noteItem.id)||{}).name||"")} tint="#C9788F" onClose={()=>setNoteItem(null)}>
@@ -3343,7 +3343,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.244〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.245〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
