@@ -915,6 +915,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
 .mtg-agi{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #E3E9F0;font-size:14px}.mtg-no{background:#4F7CAC;color:#fff;border-radius:50%;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}.mtg-add{display:flex;gap:6px;align-items:flex-end;margin-top:8px}.mtg-add textarea{flex:1;border:1px solid #C9D6E4;border-radius:8px;padding:6px;font:inherit;font-size:14px}.mtg-add2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.mtg-add2 input{flex:1;min-width:90px;border:1px solid #C9D6E4;border-radius:8px;padding:6px;font-size:14px}
 .mtg-rd>div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #EEE;font-size:14px;color:#B0563A}.mtg-rd>div.ok{color:#2E8B57}.mtg-td{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed #EEE;font-size:14px}.mtg-td.done>div>div:first-child{text-decoration:line-through;color:#999}.mtg-f{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed #EEE}.mtg-f .link-btn{flex:1;text-align:left;font-size:14px}
 .mtg-memo{border:1.5px solid #B9A3D0;border-radius:12px;background:#FAF7FD;overflow:hidden}.mtg-memo-h{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#EFE7F8;border:none;padding:10px 12px;font:inherit;font-size:14.5px;color:#5B3F7A;cursor:pointer}.mtg-memo-b{padding:8px 12px 12px}.mtg-mi{background:#fff;border:1px solid #E5DAF1;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}.mtg-mi textarea{width:100%;box-sizing:border-box}.mtg-mi-f{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.mtg-badge.soon{background:#4F7CAC}.mtg-tr{margin-top:8px}.mtg-tr summary{cursor:pointer;font-size:13px;color:#4F7CAC}.mtg-sub{display:block;margin:10px 0 4px;color:#34587D}.mtg-ul{margin:0 0 6px;padding-left:20px;font-size:14px;line-height:1.7}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -3357,7 +3358,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.251〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.252〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -3624,14 +3625,15 @@ function Inside({me,data,tab,setTab,onLogout,persist,reload}){
   const [pendNisshi,setPendNisshi]=useState(0);
   useEffect(()=>{ let on=true; if(!me||!me.isAdmin||!SB_ON){ setPendNisshi(0); return; } (async()=>{ try{ const all=await nsList(); if(on) setPendNisshi((all||[]).filter(r=>String(r.keywords||"").includes("#SUB:")).length); }catch(e){} })(); return ()=>{on=false;}; },[me]);
   const myWork=(data.workItems||[]).filter(w=>w.needConfirm&&!(w.confirmedBy&&w.confirmedBy[me.id]));
-  const myMtg=mtgNeedRead(data,me);
-  const chkHas=myHo.length>0||pendSupply.length>0||pendNisshi>0||myWork.length>0||myMtg.length>0;
+  const myMtg=mtgNeedRead(data,me); const soonMtg=mtgSoon(data,me);
+  const chkHas=myHo.length>0||pendSupply.length>0||pendNisshi>0||myWork.length>0||myMtg.length>0||soonMtg.length>0;
   const confirmOne=(h)=>{ const cb=Object.assign({},h.confirmedBy||{},{[me.id]:new Date().toISOString()}); persist(Object.assign({},data,{handovers:(data.handovers||[]).map(x=>x.id===h.id?Object.assign({},x,{confirmedBy:cb}):x)})); };
   const confirmWorkOne=(w)=>{ const cb=Object.assign({},w.confirmedBy||{},{[me.id]:new Date().toISOString()}); persist(Object.assign({},data,{workItems:(data.workItems||[]).map(x=>x.id===w.id?Object.assign({},x,{confirmedBy:cb}):x)})); };
   const _hd=(ts)=>{ const d=new Date(ts); return (d.getMonth()+1)+"/"+d.getDate(); };
   return <div className="inside">
     {openChk&&chkHas&&<Modal title="📋 確認のお願い" tint="#E4577A" onClose={()=>setOpenChk(false)}>
       {myHo.length>0&&<div className="notice-box"><b>📌 未確認の申し送り（{myHo.length}）</b>{myHo.map(h=>(<div key={h.id} className="notice-item"><span>{_hd(h.ts)}・本部{h.scope==="day"?"（本日担当）":"（全員）"}</span><p>{h.text}</p><div className="row-end"><Btn onClick={()=>confirmOne(h)}>確認済みにする</Btn></div></div>))}</div>}
+      {soonMtg.length>0&&<div className="notice-box"><b>🗓 もうすぐ全体会議があります（{soonMtg.length}）</b>{soonMtg.map(m=>(<div key={m.id} className="notice-item"><span style={{display:"block"}}>{mtgFmt(m.at)}　📍{m.place||"場所未定"}</span><p><b>{m.title}</b>{(m.agenda||[]).length?("　議題 "+(m.agenda||[]).length+"件"):""}<br/>話したいことがあれば、会議のページの議題に出しておきましょう。</p><div className="row-end"><Btn onClick={()=>{setTab("meeting");setOpenChk(false);}}>会議のページを開く</Btn></div></div>))}</div>}
       {myMtg.length>0&&<div className="notice-box"><b>🗣 全体会議の会議録の確認（{myMtg.length}）</b>{myMtg.map(m=>(<div key={m.id} className="notice-item"><span style={{display:"block"}}>{mtgFmt(m.at)}　{m.title}</span><p>欠席された会議の会議録が入りました。読んで「確認しました」を押してください。</p><div className="row-end"><Btn onClick={()=>{setTab("meeting");setOpenChk(false);}}>会議録を読む</Btn></div></div>))}</div>}
       {myWork.length>0&&<div className="notice-box"><b>📋 業務の詳細・要確認（{myWork.length}）</b>{myWork.map(w=>(<div key={w.id} className="notice-item">{w.important&&<span className="imp-badge" style={{marginBottom:4}}>⚠ 重要</span>}<span style={{display:"block"}}>{w.date}{w.fromLabel?("／"+w.fromLabel):""}</span><p>{w.text}</p><div className="row-end" style={{gap:6}}><button className="link-btn" onClick={()=>{setTab("work");setOpenChk(false);}}>業務の詳細を開く</button><Btn onClick={()=>confirmWorkOne(w)}>確認済みにする</Btn></div></div>))}</div>}
       {pendNisshi>0&&<div className="notice-box"><b>📝 確認待ちの日誌（{pendNisshi}）</b><p className="tiny" style={{margin:"4px 0"}}>職員から提出された日誌が確認待ちです。</p><div className="row-end"><Btn kind="ghost2" onClick={()=>{setTab("nisshi");setOpenChk(false);}}>日誌まとめ（提出BOX）を開く →</Btn></div></div>}
@@ -4368,6 +4370,18 @@ function mtgFmt(at){ if(!at) return "日時未定"; const d=new Date(at); if(isN
 function mtgTargets(data,m){ const acc=(data.accounts||[]); const t=Array.isArray(m&&m.targets)?m.targets:[]; return acc.filter(a=>t.includes(a.id)); }
 /* 私が「会議録を読んで確認」する必要のある会議（対象者・欠席・会議録あり・未確認） */
 function mtgNeedRead(data,me){ return (data.meetings||[]).filter(m=>m&&String(m.minutes||"").trim()&&(m.targets||[]).includes(me.id)&&!((m.attended||{})[me.id])&&!((m.readBy||{})[me.id])&&new Date(m.at||0)<=new Date()); }
+/* ver.252: 会議の文字起こしをAIで「会議録（要点）・決まったこと・やること」にまとめる。名前は記号に置き換えてから送る */
+const MTG_AI_SYS="あなたは障害福祉事業所（生活訓練・ショートステイ）の全体会議の書記です。渡される文章は会議の録音の文字起こし、またはメモです。話し言葉の重複・言いよどみは除き、職員が後から読んで分かる会議録にまとめてください。\n出力は次のJSONだけにしてください（前後に説明を書かない）：\n{\"minutes\":\"会議録（■議題ごとの見出し、・で要点。話し合いの経過と結論が分かるように。800〜2000字程度）\",\"decisions\":[\"決まったこと（1つずつ短く）\"],\"todos\":[{\"text\":\"やること\",\"who\":\"担当（文中にあれば。無ければ空）\",\"due\":\"YYYY-MM-DD（文中にあれば。無ければ空）\"}]}\n・人名は「職員AB12」「利用者CD34」のような記号のまま書いてください。\n・文中に無いことは書き足さないでください。";
+async function mtgAiSummarize(data,text,dateHint){ const apiKey=localStorage.getItem("mizuho_api_key")||""; if(!apiKey) throw new Error("AIのキーが設定されていません（管理者が「AI相談」の画面で設定できます）");
+  const users=[].concat(NAMES.list||[],data.userList||[]); const staff=(data.accounts||[]).map(a=>a.name).filter(n=>!/携帯/.test(n)); const map=aiNameMap(users,staff);
+  const body=aiMask(String(text||"").slice(0,60000),map);
+  const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5",max_tokens:5000,system:MTG_AI_SYS+"\n・会議の日付："+(dateHint||"不明")+"（期限の「来週」などはこの日を基準に日付にしてください）",messages:[{role:"user",content:body}]})});
+  const d=await res.json(); if(d.error) throw new Error(aiErrJa(d.error.message));
+  const txt=(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n"); const mm=txt.match(/\{[\s\S]*\}/); if(!mm) throw new Error("AIの回答を読み取れませんでした");
+  const j=JSON.parse(mm[0]); const un=(x)=>aiUnmask(String(x||""),map);
+  return {minutes:un(j.minutes),decisions:(Array.isArray(j.decisions)?j.decisions:[]).map(un).filter(Boolean),todos:(Array.isArray(j.todos)?j.todos:[]).map(t=>({text:un(t&&t.text),who:un(t&&t.who),due:/^\d{4}-\d{2}-\d{2}$/.test(String(t&&t.due||""))?t.due:""})).filter(t=>t.text)}; }
+/* ver.252: これから24時間以内（開始の1日前〜開始まで）の会議で、自分が対象のもの */
+function mtgSoon(data,me){ const now=Date.now(); return (data.meetings||[]).filter(m=>m&&(m.targets||[]).includes(me.id)&&m.at&&new Date(m.at).getTime()>now-3600000&&new Date(m.at).getTime()-now<=36*3600000); }
 function Meetings({me,data,persist}){
   const list=(data.meetings||[]).slice().sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
   const acc=(data.accounts||[]);
@@ -4383,10 +4397,15 @@ function Meetings({me,data,persist}){
   const submitForm=()=>{ const f=form; if(!f.title.trim()){ flash("会議名を入れてください"); return; } if(!f.at){ flash("日時を入れてください"); return; }
     const base=f.id?(data.meetings||[]).find(x=>x.id===f.id):{id:uid(),createdBy:me.name,createdAt:new Date().toISOString(),attended:{},readBy:{},agenda:[],todos:[],minutes:""};
     const at=new Date(f.at).toISOString(), endAt=f.endAt?new Date(f.at.slice(0,11)+f.endAt).toISOString():"";
-    const m=Object.assign({},base,{title:f.title.trim(),at,endAt,place:f.place.trim(),targets:f.targets}); save(m); setForm(null); setSel(m.id); flash(f.id?"変更しました":"会議を登録しました"); };
+    const m=Object.assign({},base,{title:f.title.trim(),at,endAt,place:f.place.trim(),targets:f.targets});
+    /* ver.252: 新しく登録するときは、前の会議の「やること」で終わっていないものを、議題に引き継ぐ */
+    let carried=0; if(!f.id){ const done=new Set(); (data.meetings||[]).forEach(x=>(x.agenda||[]).forEach(g=>{ if(g.carryTodo) done.add(g.carryTodo); }));
+      const open=[]; (data.meetings||[]).filter(x=>String(x.at||"")<at).forEach(prev=>(prev.todos||[]).forEach(t=>{ if(!t.done&&!done.has(t.id)) open.push({t,prev}); }));
+      if(open.length){ m.agenda=(m.agenda||[]).concat(open.map(({t,prev})=>({id:uid(),text:"【前回の宿題】"+t.text+(t.who?("（担当："+t.who+(t.due?("・期限 "+t.due.slice(5).replace("-","/")):"")+"）"):(t.due?("（期限 "+t.due.slice(5).replace("-","/")+"）"):"")),by:prev.title+"（"+mtgMd(prev.at)+"）から",byId:"",at:new Date().toISOString(),carry:prev.id,carryTodo:t.id}))); carried=open.length; } }
+    save(m); setForm(null); setSel(m.id); flash(f.id?"変更しました":(carried?("会議を登録しました（前回の宿題 "+carried+"件を議題に入れました）"):"会議を登録しました")); };
   const delMtg=(m)=>{ if(!confirm("「"+m.title+"（"+mtgFmt(m.at)+"）」を削除しますか？\n会議録・出席・確認の記録も消えます。")) return; persist(Object.assign({},data,{meetings:(data.meetings||[]).filter(x=>x.id!==m.id)})); setSel(null); };
   const card=(m)=>{ const tg=mtgTargets(data,m); const att=tg.filter(a=>(m.attended||{})[a.id]).length; const abs=tg.filter(a=>!(m.attended||{})[a.id]); const unread=String(m.minutes||"").trim()?abs.filter(a=>!(m.readBy||{})[a.id]).length:0; const mine=mtgNeedRead(data,me).some(x=>x.id===m.id);
-    return <button key={m.id} className="mtg-card" onClick={()=>setSel(m.id)}><div className="mtg-d">{mtgFmt(m.at)}{m.endAt?("〜"+_p2(new Date(m.endAt).getHours())+":"+_p2(new Date(m.endAt).getMinutes())):""}</div><b>{m.title}</b><div className="tiny">📍{m.place||"場所未定"}　👥対象{tg.length}人{String(m.minutes||"").trim()?("　✅出席"+att+"人"+(unread?"　📖未確認"+unread+"人":"")):""}</div>{mine&&<span className="mtg-badge">会議録の確認をお願いします</span>}{(m.agenda||[]).length>0&&<span className="mtg-ag">議題 {(m.agenda||[]).length}</span>}</button>; };
+    return <button key={m.id} className="mtg-card" onClick={()=>setSel(m.id)}><div className="mtg-d">{mtgFmt(m.at)}{m.endAt?("〜"+_p2(new Date(m.endAt).getHours())+":"+_p2(new Date(m.endAt).getMinutes())):""}</div><b>{m.title}</b><div className="tiny">📍{m.place||"場所未定"}　👥対象{tg.length}人{String(m.minutes||"").trim()?("　✅出席"+att+"人"+(unread?"　📖未確認"+unread+"人":"")):""}</div>{mine&&<span className="mtg-badge">会議録の確認をお願いします</span>}{mtgSoon(data,me).some(x=>x.id===m.id)&&<span className="mtg-badge soon">まもなく開催</span>}{(m.agenda||[]).length>0&&<span className="mtg-ag">議題 {(m.agenda||[]).length}</span>}</button>; };
   return <Section title="全体会議" note="会議の予定・場所・対象者、会議録（文字起こしやAIのまとめを貼り付け）、出席、欠席した方の確認、会議資料をまとめて残します。">
     <MtgMemo me={me} data={data} persist={persist} meetings={up} flash={flash}/>
     {!cur&&<>
@@ -4418,6 +4437,12 @@ function MtgDetail({me,data,m,upd,flash,onBack,onEdit,onDel}){
   const togAtt=(id)=>upd(m.id,c=>{ const a=Object.assign({},c.attended||{}); if(a[id]) delete a[id]; else a[id]=true; return {attended:a}; });
   const iRead=()=>upd(m.id,c=>({readBy:Object.assign({},c.readBy||{},{[me.id]:new Date().toISOString()})}));
   const saveMin=()=>{ upd(m.id,()=>({minutes:minE,minutesBy:me.name,minutesAt:new Date().toISOString()})); setMinE(null); flash("会議録を保存しました"); };
+  const [aiBusy,setAiBusy]=useState(false); const [aiRes,setAiRes]=useState(null);
+  const runAi=async()=>{ const src=String(minE!=null?minE:(m.transcript||m.minutes||"")).trim(); if(src.length<30){ flash("まとめる文（文字起こしなど）を先に貼り付けてください"); return; } setAiBusy(true);
+    try{ const r=await mtgAiSummarize(data,src,iso(new Date(m.at||Date.now()))); setAiRes(Object.assign({src},r)); }catch(e){ flash(String(e&&e.message||e).slice(0,80)); } setAiBusy(false); };
+  const applyAi=()=>{ const r=aiRes; if(!r) return; const txt=r.minutes+(r.decisions.length?("\n\n■決まったこと\n"+r.decisions.map(x=>"・"+x).join("\n")):"");
+    upd(m.id,c=>({minutes:txt,transcript:r.src,minutesBy:me.name+"（AIまとめ）",minutesAt:new Date().toISOString(),todos:(c.todos||[]).concat(r.todos.map(t=>({id:uid(),text:t.text,who:t.who,due:t.due,done:false,ai:true})))}));
+    setAiRes(null); setMinE(null); flash("会議録とやることを入れました"); };
   const addAg=()=>{ const t=ag.trim(); if(!t) return; upd(m.id,c=>({agenda:(c.agenda||[]).concat({id:uid(),text:t,by:me.name,byId:me.id,at:new Date().toISOString()})})); setAg(""); flash("議題に出しました"); };
   const delAg=(a)=>{ if(!confirm("この議題を消しますか？")) return; upd(m.id,c=>({agenda:(c.agenda||[]).filter(x=>x.id!==a.id)})); };
   const addTd=()=>{ if(!td.text.trim()) return; upd(m.id,c=>({todos:(c.todos||[]).concat({id:uid(),text:td.text.trim(),who:td.who.trim(),due:td.due,done:false})})); setTd({text:"",who:"",due:""}); };
@@ -4443,7 +4468,15 @@ function MtgDetail({me,data,m,upd,flash,onBack,onEdit,onDel}){
       <div className="mtg-add"><textarea rows={2} value={ag} onChange={e=>setAg(e.target.value)} placeholder="例：夜勤の申し送りのやり方を統一したい"/><Btn kind="ghost2" onClick={addAg}>議題に出す</Btn></div></div>
     <div className="mtg-box"><div className="mtg-bh"><b>📝 会議録</b>{hasMin&&m.minutesBy?<span className="tiny">{m.minutesBy}・{mtgMd(m.minutesAt)} 保存</span>:null}</div>
       {minE==null?<>{hasMin?<div className="mtg-min">{m.minutes}</div>:<p className="tiny">まだ会議録がありません。{isAdm?"録音の文字起こしや、AIでまとめた文を貼り付けてください。":""}</p>}{isAdm&&<div className="row-end"><Btn kind="ghost2" onClick={()=>setMinE(m.minutes||"")}>{hasMin?"✏️ 会議録を直す":"＋ 会議録を貼り付ける"}</Btn></div>}</>
-      :<><textarea className="mtg-mine" rows={16} value={minE} onChange={e=>setMinE(e.target.value)} placeholder="ここに会議録を貼り付けます（長くても大丈夫です）"/><div className="row-between"><span className="tiny">{minE.length.toLocaleString()}文字</span><span><Btn kind="ghost2" onClick={()=>setMinE(null)}>やめる</Btn> <Btn onClick={saveMin}>保存</Btn></span></div></>}</div>
+      :<><textarea className="mtg-mine" rows={16} value={minE} onChange={e=>setMinE(e.target.value)} placeholder="ここに会議録を貼り付けます（長くても大丈夫です）。録音の文字起こしをそのまま貼って「🤖 AIでまとめる」を押すと、要点・決まったこと・やることに整理します。"/><div className="row-between"><span className="tiny">{minE.length.toLocaleString()}文字</span><span><Btn kind="ghost2" onClick={()=>setMinE(null)}>やめる</Btn> <Btn kind="ghost2" disabled={aiBusy} onClick={runAi}>{aiBusy?"🤖 まとめています…":"🤖 AIでまとめる"}</Btn> <Btn onClick={saveMin}>保存</Btn></span></div></>}
+      {String(m.transcript||"").trim()&&<details className="mtg-tr"><summary>元の文字起こしを見る（{String(m.transcript).length.toLocaleString()}文字）</summary><div className="mtg-min">{m.transcript}</div></details>}</div>
+    {aiRes&&<Modal title="🤖 AIのまとめ（確認してから入れてください）" tint="#4F7CAC" onClose={()=>setAiRes(null)}>
+      <p className="tiny">名前は記号に置き換えてAIに送り、戻ってきた文で元の名前に戻しています。内容を確かめてから「会議録に入れる」を押してください。元の文字起こしも残ります。</p>
+      <div className="mtg-min" style={{maxHeight:"38vh"}}>{aiRes.minutes}</div>
+      {aiRes.decisions.length>0&&<><b className="mtg-sub">■ 決まったこと</b><ul className="mtg-ul">{aiRes.decisions.map((x,i)=><li key={i}>{x}</li>)}</ul></>}
+      {aiRes.todos.length>0&&<><b className="mtg-sub">📌 やること（{aiRes.todos.length}件・「決まったこと・やること」に入ります）</b><ul className="mtg-ul">{aiRes.todos.map((t,i)=><li key={i}>{t.text}{t.who?("（担当："+t.who+"）"):""}{t.due?("　期限 "+t.due):""}</li>)}</ul></>}
+      <div className="row-end"><Btn kind="ghost2" onClick={()=>setAiRes(null)}>やめる</Btn><Btn onClick={applyAi}>会議録に入れる</Btn></div>
+    </Modal>}
     <div className="mtg-box"><div className="mtg-bh"><b>✅ 出席</b><span className="tiny">出席 {tg.length-abs.length}／{tg.length}人{isAdm?"（チェックで出席）":""}</span></div>
       <div className="mtg-pick">{tg.map(a=><label key={a.id} className={att(a.id)?"on":""}><input type="checkbox" disabled={!isAdm} checked={att(a.id)} onChange={()=>togAtt(a.id)}/>{a.name}</label>)}</div></div>
     <div className="mtg-box"><div className="mtg-bh"><b>📖 欠席した方の確認</b><span className="tiny">{hasMin?("確認済み "+abs.filter(a=>(m.readBy||{})[a.id]).length+"／"+abs.length+"人"):"会議録が入ると確認をお願いします"}</span></div>
