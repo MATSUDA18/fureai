@@ -907,6 +907,7 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
 .sup-hist-btn{font-size:12px;padding:3px 8px;color:#B0563A;border-color:#E8C4B4}.hist-tbl td,.hist-tbl th{padding:6px 6px;font-size:13px;vertical-align:top}.hist-tbl tr.cur td{background:#FFF8EC}.hist-avg{margin:8px 0 4px;font-size:13px;color:#5A4A50}.hist-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}.hist-add input{padding:6px;border:1px solid #F0D3DB;border-radius:8px}
 .line-send{display:inline-flex;align-items:center;gap:2px;background:#06C755;color:#fff;border:none;border-radius:999px;padding:3px 8px 3px 5px;font-size:11.5px;font-weight:800;letter-spacing:.3px;line-height:1.2;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15)}.line-send .ls-b{font-size:12px;filter:grayscale(1) brightness(2.2)}.line-send:active{transform:scale(.96)}
 .thumb{position:relative}.th-line{position:absolute;right:4px;top:4px;background:#06C755;color:#fff;font-style:normal;font-size:9.5px;font-weight:800;border-radius:999px;padding:1px 5px;pointer-events:none}.mpb-act .ln{background:#06C755!important;color:#fff!important;border-color:#06C755!important}
+.fra-d{display:block;font-size:10px;color:#9A8A90;font-weight:400}.fra-f{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -1720,7 +1721,7 @@ function Nisshi({me,data,persist}){
     const ov=nsTextOf(data,date,user); if(ov.nextRequest!=null) base.nextRequest=ov.nextRequest;
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
     const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
-    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined,frame:lite?nsFrameOf(data,date,user):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; return o; })()); };
+    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined,frame:lite?nsFrameEff(data,date,user):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; return o; })()); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
   /* ver.217: AIなしでExcelを出したときも、日誌（履歴）に保存する。あとで「日誌の一覧」から呼び出せる */
@@ -1889,7 +1890,9 @@ function Nisshi({me,data,persist}){
     </div>}
     {noAiPv&&<Modal title={"👁 "+(noAiForm==="lite"?"試しのフォーム":"いつものひな形")+"のプレビュー（AIなし）"} tint="#C9788F" onClose={()=>{ setNoAiPv(false); setPvEdit(false); }}>
       {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
-      {noAiForm==="lite"&&<FrameAdj val={nsFrameOf(data,date,user)} onChange={(k,v)=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }} onReset={()=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
+      {noAiForm==="lite"&&<FrameAdj val={nsFrameEff(data,date,user)} def={nsFrameDef(data)} isAdmin={!!(me&&me.isAdmin)} onChange={(k,v)=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }} onReset={()=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onSetDef={(vals)=>{ if(!confirm("いまの枠の高さ（"+FRAME_ITEMS.map(x=>x.label+" "+(100+Number(vals[x.k]||0)*10)+"%").join("・")+"）を、全員・全日の基本にしますか？\n（手で直した日はその値のままです）")) return; const nf=Object.assign({},data,{nsFrameDefault:Object.assign({},vals)}); const fx=nsFramePatch(nf,date,user,null); persist(Object.assign({},nf,fx)); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onResetDef={()=>{ if(!confirm("基本の枠の高さを、最初の値（70%・70%・80%・60%）に戻しますか？")) return; const nf=Object.assign({},data); delete nf.nsFrameDefault; persist(nf); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
       <XlPreviewAuto rev={pvRev} getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
       {pvEdit&&<div style={{height:"46vh"}}/>}
       {pvEdit&&<PvEditSheet fields={PV_FIELDS.filter(x=>noAiForm!=="lite"||x.k!=="special")} note="ここで直した文章は、この日のこの方のExcelに使われます（記録そのものは変わりません）。【利用のご様子まとめ】は記録ページのまとめ欄も一緒に変わります。"
@@ -3347,7 +3350,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.249〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.250〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4423,12 +4426,19 @@ function nsTextOf(data,date,user){ return (((data&&data.nsText)||{})[date]||{})[
 function nsTextPatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsText)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(v==null) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsText:all}; }
 /* ver.233: 試しのフォームの枠の高さを、プレビューを見ながら手で調整（利用日×利用者。1段=10%） */
 function nsFrameOf(data,date,user){ return (((data&&data.nsFrame)||{})[date]||{})[normName(user)]||{}; }
-function nsFramePatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsFrame)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(k==null) { delete day[u]; } else { if(!v) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; } if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsFrame:all}; }
+/* ver.250: 枠の高さの基本（デフォルト）。上から サービス内容70%・食事メニュー70%・ご様子まとめ80%・次回へのお願い60%（1段=10%）。設定で変えられる */
+const NS_FRAME_DEF0={band:-3,meal:-3,matome:-2,req:-4};
+function nsFrameDef(data){ const d=data&&data.nsFrameDefault; return (d&&typeof d==="object")?Object.assign({},NS_FRAME_DEF0,d):Object.assign({},NS_FRAME_DEF0); }
+/* 実際に使う値：その日その方に手で直した値があればそれ、なければ基本 */
+function nsFrameEff(data,date,user){ return Object.assign({},nsFrameDef(data),nsFrameOf(data,date,user)); }
+function nsFramePatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsFrame)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(k==null) { delete day[u]; } else { const dv=Number(nsFrameDef(data)[k]||0); if(Number(v||0)===dv) delete cur[k]; else cur[k]=Number(v||0); if(Object.keys(cur).length) day[u]=cur; else delete day[u]; } if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsFrame:all}; }
 const FRAME_ITEMS=[{k:"band",label:"サービス内容"},{k:"meal",label:"食事メニュー"},{k:"matome",label:"ご様子まとめ"},{k:"req",label:"次回へのお願い"}];
-function FrameAdj({val,onChange,onReset}){ const v=val||{}; const any=FRAME_ITEMS.some(x=>v[x.k]);
+function FrameAdj({val,def,isAdmin,onChange,onReset,onSetDef,onResetDef}){ const v=val||{}; const d=def||{}; const any=FRAME_ITEMS.some(x=>Number(v[x.k]||0)!==Number(d[x.k]||0)); const defIs0=FRAME_ITEMS.every(x=>Number(d[x.k]||0)===Number(NS_FRAME_DEF0[x.k]||0)); const pct=(st)=>(100+Number(st||0)*10)+"%";
   return <div className="fra"><div className="fra-h"><b>↕ 枠の高さ</b><span className="tiny">押すとプレビューが作り直されます（この日のこの方だけ）</span></div>
-    {FRAME_ITEMS.map(x=>{ const st=Number(v[x.k]||0); return <div key={x.k} className="fra-r"><span className="fra-l">{x.label}</span><button type="button" aria-label={x.label+"を低く"} disabled={st<=-6} onClick={()=>onChange(x.k,st-1)}>－</button><b className={st?"fra-v on":"fra-v"}>{100+st*10}%</b><button type="button" aria-label={x.label+"を高く"} disabled={st>=10} onClick={()=>onChange(x.k,st+1)}>＋</button></div>; })}
-    {any&&<button type="button" className="link-btn" onClick={onReset}>↩ すべて100%に戻す</button>}
+    {FRAME_ITEMS.map(x=>{ const st=Number(v[x.k]||0); const dv=Number(d[x.k]||0); return <div key={x.k} className="fra-r"><span className="fra-l">{x.label}<small className="fra-d">基本{pct(dv)}</small></span><button type="button" aria-label={x.label+"を低く"} disabled={st<=-6} onClick={()=>onChange(x.k,st-1)}>－</button><b className={st!==dv?"fra-v on":"fra-v"}>{pct(st)}</b><button type="button" aria-label={x.label+"を高く"} disabled={st>=10} onClick={()=>onChange(x.k,st+1)}>＋</button></div>; })}
+    <div className="fra-f">{any&&<button type="button" className="link-btn" onClick={onReset}>↩ 基本の高さに戻す</button>}
+      {isAdmin&&any&&onSetDef&&<button type="button" className="link-btn" onClick={()=>onSetDef(v)}>⭐ この高さを基本にする</button>}
+      {isAdmin&&!defIs0&&onResetDef&&<button type="button" className="link-btn" onClick={onResetDef}>基本を最初の値（70・70・80・60%）に戻す</button>}</div>
   </div>; }
 /* ver.225: プレビューの紙面だけを印刷。iPhone（ホーム画面のアプリ）でも動くよう、食事カレンダーの印刷と同じく
    押した瞬間に新しい画面を開き、「プリント」ボタン付きの印刷用ページを出す（A4縦・1枚に収まる大きさ） */
