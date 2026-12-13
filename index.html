@@ -114,6 +114,8 @@
   .tab-shifts.on{background:#9B7BD6;border-color:#9B7BD6;color:#fff;}
   .tab-records{border-color:#F1D3A9;color:#C47A1E;background:#FDF3E3;font-weight:700;}
   .tab-records.on{background:#E0913C;border-color:#E0913C;color:#fff;}
+  .tab-nisshi{border-color:#B9CFEF;color:#2F64B5;background:#EDF3FC;font-weight:700;}
+  .tab-nisshi.on{background:#3B74C9;border-color:#3B74C9;color:#fff;}
   .tab-timecard{border-color:#B7DAD7;color:#2F8F8A;background:#E9F6F5;font-weight:700;}
   .tab-timecard.on{background:#4F9E9B;border-color:#4F9E9B;color:#fff;}
   .ins-body{padding:18px 16px 70px;}
@@ -3358,7 +3360,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.257〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.258〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -3597,10 +3599,10 @@ const TABS=[
   {id:"shifts",label:"利用者予定／職員シフト"},
   {id:"plans",label:"利用予定カレンダー"},
   {id:"album",label:"写真記録"},
+  {id:"nisshi",label:"日誌まとめ"},
   {id:"users",label:"利用者情報"},
   {id:"family",label:"ご家族連絡"},
   {id:"consult",label:"AI相談"},
-  {id:"nisshi",label:"日誌まとめ"},
   {id:"vitals",label:"バイタル一覧"},
   {id:"visits",label:"来所・帰宅一覧"},
   {id:"work",label:"業務の詳細"},
