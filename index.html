@@ -3358,7 +3358,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.256〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.257〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4703,7 +4703,8 @@ function XlRealView({m}){
       const al=ce.al||{}; const wrap=!!al.wrapText; const ha={left:"left",center:"center",right:"right",justify:"justify",distributed:"justify",centerContinuous:"center",fill:"left"}[al.horizontal]||"left"; const va={top:"top",middle:"middle",bottom:"bottom",justify:"top",distributed:"middle"}[al.vertical]||"bottom";
       const st={borderTop:_bd(ce.bd.top)||undefined,borderLeft:_bd(ce.bd.left)||undefined,borderRight:_bd(br.right)||undefined,borderBottom:_bd(bb.bottom)||undefined,textAlign:ha,verticalAlign:va}; if(ce.fill&&ce.fill.type==="pattern"&&ce.fill.pattern==="solid"){ const bg=_argb(ce.fill.fgColor); if(bg) st.background=bg; }
       const body=ce.runs?ce.runs.map((t,i)=><span key={i} style={fstyle(Object.assign({},ce.font,t.font))}>{t.text}</span>):ce.text;
-      tds.push(<td key={k} rowSpan={rs} colSpan={cs} style={st}><div className="xr-c" style={Object.assign({height:hh,whiteSpace:wrap?"pre-wrap":"pre",overflow:wrap?"hidden":"visible",display:"flex",flexDirection:"column",justifyContent:va==="top"?"flex-start":(va==="middle"?"center":"flex-end")},fstyle(ce.font))}><div>{body}</div></div></td>); }
+      /* ver.257: 文字の入る箱を、セルの実際の大きさ（枠線の内側いっぱい）に合わせる。iPhone(Safari)では行の高さの合計と枠の大きさがずれ、下に2〜3行の空白を残して文字が途中で切れていた */
+      tds.push(<td key={k} rowSpan={rs} colSpan={cs} style={Object.assign({position:"relative",height:rs===1?h:undefined},st)}><div className="xr-c" style={Object.assign({position:wrap?"absolute":"relative",top:0,left:0,right:0,bottom:0,height:wrap?"auto":hh,minHeight:wrap?0:undefined,whiteSpace:wrap?"pre-wrap":"pre",overflow:wrap?"hidden":"visible",display:"flex",flexDirection:"column",justifyContent:va==="top"?"flex-start":(va==="middle"?"center":"flex-end")},fstyle(ce.font))}><div>{body}</div></div>{wrap&&<div aria-hidden="true" style={{height:hh}}/>}</td>); }
     trs.push(<tr key={r} style={{height:h}}>{tds}</tr>); }
   const fill=Math.round(cH/Math.max(1,11.69*ppi-2*my)*100); /* ver.233: A4縦に横幅いっぱいで印刷したときの縦の使用率 */
   return <div>
