@@ -395,7 +395,10 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   // ver.233: プレビューで手で調整した枠の高さ（1段=10%）
   if (bandJobs.length && f.frame && typeof f.frame === "object") {
     const fr = f.frame; const scaleRows = (g: Rng | null | undefined, k: string) => { const st = Number(fr[k] || 0); if (!st || !g) return; const fac = Math.max(0.3, 1 + st * 0.1); for (let r = g.r1; r <= g.r2; r++) L.H[r] = Math.max(6, (L.H[r] ?? tH(r)) * fac); };
-    scaleRows(bandJobs[0].g, "band"); scaleRows(menuJobs.length ? menuJobs[0].g : null, "meal"); scaleRows(matome ? matome.g : null, "matome");
+    scaleRows(bandJobs[0].g, "band");
+    // ver.262: 写真のある時間帯の欄は、縮めても「文字＋写真」が入る高さより低くしない（写真と文字が重ならないように）
+    if (bandJobs.some((j) => j.photos.length) && L.bandNeed > 0) { const g = bandJobs[0].g; let tot = 0; for (let r = g.r1; r <= g.r2; r++) tot += (L.H[r] ?? tH(r)); if (tot < L.bandNeed) { const k = L.bandNeed / Math.max(1, tot); for (let r = g.r1; r <= g.r2; r++) L.H[r] = (L.H[r] ?? tH(r)) * k; } }
+    scaleRows(menuJobs.length ? menuJobs[0].g : null, "meal"); scaleRows(matome ? matome.g : null, "matome");
     const rq = marks.find((m) => m.name === "次回へのお願い"); scaleRows(rq ? rngOf(rq.r, rq.c) : null, "req");
   }
   Object.keys(L.H).forEach((k) => { const r = Number(k); ws.getRow(r).height = Math.min(240, Math.round(L.H[r] * 10) / 10); });

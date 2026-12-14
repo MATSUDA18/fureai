@@ -70,6 +70,7 @@
   .footer-note{text-align:center;color:#94808A;font-size:11px;margin-top:22px;}
 
   .ov{position:fixed;inset:0;background:rgba(90,74,80,.35);display:grid;place-items:center;z-index:50;padding:18px;}
+  .modal.modal-wide{max-width:min(96vw,1100px);max-height:96vh;}
   .modal{width:100%;max-width:440px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.2);max-height:90vh;display:flex;flex-direction:column;}
   .modal-head{color:#fff;padding:14px 16px;font-weight:700;display:flex;align-items:center;justify-content:space-between;}
   .modal-body{padding:18px;overflow:auto;}
@@ -1178,8 +1179,8 @@ function Petals({season}){
 }
 
 /* ============ 小部品 ============ */
-function Modal({title,onClose,children,tint="#E79AB0"}){
-  return <div className="ov" onClick={onClose}><div className="modal" onClick={e=>e.stopPropagation()}>
+function Modal({title,onClose,children,tint="#E79AB0",wide}){
+  return <div className="ov" onClick={onClose}><div className={"modal"+(wide?" modal-wide":"")} onClick={e=>e.stopPropagation()}>
     <div className="modal-head" style={{background:tint}}><span>{title}</span>
       <button className="icon-btn" onClick={onClose} aria-label="閉じる">×</button></div>
     <div className="modal-body">{children}</div></div></div>;
@@ -1907,7 +1908,7 @@ function Nisshi({me,data,persist}){
         <Btn kind="ghost2" onClick={()=>noAiOut("share")}>{noAiBusy==="share"?"作成中…":"🔗 共有・保存（LINEなど）"}</Btn>
       </div>
     </div>}
-    {noAiPv&&<Modal title={"👁 "+(noAiForm==="lite"?"試しのフォーム":"いつものひな形")+"のプレビュー（AIなし）"} tint="#C9788F" onClose={()=>{ setNoAiPv(false); setPvEdit(false); }}>
+    {noAiPv&&<Modal wide title={"👁 "+(noAiForm==="lite"?"試しのフォーム":"いつものひな形")+"のプレビュー（AIなし）"} tint="#C9788F" onClose={()=>{ setNoAiPv(false); setPvEdit(false); }}>
       {(()=>{ /* ver.260: プレビューで直したあとに増えた・消えた記録のお知らせ */ const ov=nsTextOf(data,date,user); if(ov.program==null||ov.programBase==null) return null; const inf=progMergeInfo(ov.program,ov.programBase,autoProgram()); if(!inf.add.length&&!inf.rem.length) return null;
         return <div className="pv-chg"><b>🔔 前にサービス内容を直したあと、{inf.add.length?("記録が"+inf.add.length+"件増え"):""}{inf.add.length&&inf.rem.length?"、":""}{inf.rem.length?(inf.rem.length+"件消え"):""}ました。自動で入れています。</b>
           {inf.add.map((l,i)=><div key={"a"+i} className="pv-chg-a">＋ {l}</div>)}{inf.rem.map((l,i)=><div key={"r"+i} className="pv-chg-r">－ {l}</div>)}
@@ -2030,7 +2031,7 @@ function Nisshi({me,data,persist}){
         {me.isAdmin&&<Btn onClick={markReviewed}>✅ 確認済みにする</Btn>}
       </div>
     </div>}
-    {xpv&&f&&<Modal title="👁 Excel出力のプレビュー" tint="#C9788F" onClose={()=>{ setXpv(false); setPvEdit(false); }}>
+    {xpv&&f&&<Modal wide title="👁 Excel出力のプレビュー" tint="#C9788F" onClose={()=>{ setXpv(false); setPvEdit(false); }}>
       {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
       <XlPreviewAuto rev={pvRev} getBuf={fetchNisshiBuf} simple={<XlPreview lay={nsLayout()}/>}/>
       {pvEdit&&<div style={{height:"46vh"}}/>}
@@ -3387,7 +3388,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.261〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.262〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4749,7 +4750,9 @@ function XlRealView({m}){
   /* ver.236: A4用紙全体（余白も含む）を1枚の紙として表示し、最初は紙全体が画面に収まる大きさにする */
   const ppi=totW/7.67, mx=0.3*ppi, my=0.35*ppi, cH=Math.max(totH,paperH||0), PW=totW+2*mx, PH=Math.max(11.69*ppi,cH+2*my);
   const availH=Math.max(320,(typeof window!=="undefined"?window.innerHeight:800)-170);
-  const {sc,zoom,controls}=usePvZoom(wrapRef,Math.min(1,(wW-2)/PW,availH/PH),()=>printPaper(paperRef.current,totW,cH)) /* 印刷はこれまでどおり紙面（余白はプリンター側）*/; const fit=!zoom;
+  /* ver.262: パソコン・iPadなど画面が広いときは、紙の横幅を画面いっぱいに（縦は下へスクロール）。スマホは紙1枚全体が見える大きさ */
+  const wideScr=typeof window!=="undefined"&&window.innerWidth>=700;
+  const {sc,zoom,controls}=usePvZoom(wrapRef,wideScr?Math.min(1.6,(wW-2)/PW):Math.min(1,(wW-2)/PW,availH/PH),()=>printPaper(paperRef.current,totW,cH)) /* 印刷はこれまでどおり紙面（余白はプリンター側）*/; const fit=!zoom;
   const fstyle=(f)=>{ const o={}; if(f.size) o.fontSize=(f.size*4/3)+"px"; if(f.bold) o.fontWeight=700; if(f.italic) o.fontStyle="italic"; if(f.underline) o.textDecoration="underline"; const col=_argb(f.color); if(col) o.color=col; return o; };
   const trs=[]; for(let r=m.r1;r<=m.r2;r++){ const h=m.rows[r-m.r1]; const tds=[]; for(let c=m.c1;c<=m.c2;c++){ const k=r+"_"+c; if(skip[k]) continue; const g=span[k]; const rs=g?Math.min(g.r2,m.r2)-r+1:1, cs=g?Math.min(g.c2,m.c2)-c+1:1; const ce=m.cells[k]||{text:"",font:{},al:{},bd:{}};
       const br=g?((m.cells[r+"_"+Math.min(g.c2,m.c2)]||{}).bd||{}):ce.bd, bb=g?((m.cells[Math.min(g.r2,m.r2)+"_"+c]||{}).bd||{}):ce.bd;
