@@ -1716,6 +1716,12 @@ function Nisshi({me,data,persist}){
   /* ver.211: AIを使わない出力 */
   const [noAiForm,setNoAiForm]=useState(()=>{ try{ return localStorage.getItem("mizuho_noai_form")||"lite"; }catch(e){ return "lite"; } });
   const [noAiPv,setNoAiPv]=useState(false); const [noAiBusy,setNoAiBusy]=useState(""); const [pvEdit,setPvEdit]=useState(false); const [pvRev,setPvRev]=useState(0);
+  /* ver.259: 記録・メニュー・まとめが変わったら、開いているプレビューを作り直す（ほかの端末で記録が増えたときも） */
+  const pvSig=recs.length+"|"+recs.map(r=>r.id+":"+String(r.item||"").length).join(",")+"|"+mealMenuOf(data,date,"d")+"|"+mealMenuOf(data,date,"b")+"|"+((matomeOf(data,date,user)||{}).text||"");
+  const pvSigRef=useRef(pvSig); useEffect(()=>{ if(pvSigRef.current===pvSig) return; pvSigRef.current=pvSig; if(noAiPv){ const t=setTimeout(()=>setPvRev(r=>r+1),800); return ()=>clearTimeout(t); } },[pvSig,noAiPv]);
+  /* 記録から作るサービス内容（プレビューで直す前の元の文） */
+  const autoProgram=()=>{ const lite=noAiForm==="lite"; const names=recItemNamesOf(data).filter(n=>n!=="様子・特記"&&n!=="メニュー").concat(["血糖値"]);
+    return lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const vx=_vExtra(r); if(vx){ out.push(hm(r.ts)+" "+vx); return; } const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():perfTidyLines(stripMenuLines(stripPhotoLines(progText))); };
   const noAiBody=()=>{ const base=(f&&f.name===user)?Object.assign({},buildInitial({}),f):buildInitial({}); const sm=(ts)=>{ const d=new Date(ts); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); };
     const pick=(re)=>recs.filter(r=>re.test(String(r.item||"").split("\n")[0]));
     const ur=pick(/^(トイレ（小）|尿失禁|夜尿|排尿)/), st=pick(/^(トイレ（大）|便失禁|排便)/), md=pick(/^(内服|服薬)/);
@@ -1727,11 +1733,13 @@ function Nisshi({me,data,persist}){
     const jd=(ts)=>{ const d=new Date(ts); return (d.getMonth()+1)+"月"+d.getDate()+"日（"+"日月火水木金土"[d.getDay()]+"）"; };
     const period=inR?(jd(inR.ts)+" "+sm(inR.ts)+" 〜 "+(outR?(jd(outR.ts)+" "+sm(outR.ts)):"翌朝")):base.period;
     const lite=noAiForm==="lite"; const names=recItemNamesOf(data).filter(n=>n!=="様子・特記"&&n!=="メニュー").concat(["血糖値"]);
-    const program=lite?(()=>{ const last={}; const out=[]; recs.forEach(r=>{ const vx=_vExtra(r); if(vx){ out.push(hm(r.ts)+" "+vx); return; } const t=liteCatLine(r.item,names); if(!t) return; const tm=new Date(r.ts).getTime(); if(last[t]&&tm-last[t]<60*60000&&!/内服|巡回|トイレ/.test(t)) return; last[t]=tm; out.push(hm(r.ts)+" "+t); }); return out.join("\n"); })():perfTidyLines(stripMenuLines(stripPhotoLines(progText)));
+    const program0=autoProgram();
     const ov=nsTextOf(data,date,user); if(ov.nextRequest!=null) base.nextRequest=ov.nextRequest;
+    /* ver.259: プレビューでサービス内容を直したあとに記録が増えた・消えたときは、直した文はそのままで、増えた記録を時刻の位置に足し、消えた記録の行を外す */
+    const program=ov.program!=null?progMerge(ov.program,ov.programBase,program0):program0;
     const _next=[base.nextRequest,...activeNotices(date)].filter(x=>x&&String(x).trim()).join("\n");
     const mt=matomeOf(data,date,user); if(mt&&mt.text) base.appearance=mt.text;
-    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined,frame:lite?nsFrameEff(data,date,user):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; return o; })()); };
+    return Object.assign({},base,{date,form:lite?"lite":undefined,templateB64:lite?LITE_TPL_B64:undefined,program,urine,stool,medication,period,nextRequest:_next,dinnerMenu:menuShown("d"),breakfastMenu:menuShown("b"),staff:staffOut(),otherUsers:otherUsersLabel(data,date,user),nextVisitDate:nextVisitOf(data,date,user)||base.nextVisitDate||"",dayPhoto:lite?null:nsDayOut(nsPhOf(data,date,user),base.dayPhotoId),dinnerPhoto:nsMealOut(nsPhOf(data,date,user),mCands.d,"d",base.dinnerPhotoSel),breakfastPhoto:nsMealOut(nsPhOf(data,date,user),mCands.b,"b",base.breakfastPhotoSel),bandPhotos:lite?nsBandOut(nsPhOf(data,date,user),dayPhotos):undefined,frame:lite?nsFrameEff(data,date,user):undefined},(()=>{ const o=Object.assign({},ov); delete o.nextRequest; delete o.appearance; delete o.program; delete o.programBase; if(String(mealMenuOf(data,date,"d")||"").trim()) delete o.dinnerMenu; if(String(mealMenuOf(data,date,"b")||"").trim()) delete o.breakfastMenu; return o; })()); };
   const noAiBuf=async()=>{ const r=await ns2Call(noAiBody()); if(!r.ok){ let m=""; try{ m=(await r.json()).error||""; }catch(e){} throw new Error((r.status===409?"使用中のひな形がありません":("エラー "+r.status))+(m?("："+m):"")); } return await r.arrayBuffer(); };
   const noAiName=()=>"利用日誌_"+(noAiForm==="lite"?"試し_":"")+user+"_"+date+".xlsx";
   /* ver.217: AIなしでExcelを出したときも、日誌（履歴）に保存する。あとで「日誌の一覧」から呼び出せる */
@@ -1905,11 +1913,14 @@ function Nisshi({me,data,persist}){
         onResetDef={()=>{ if(!confirm("基本の枠の高さを、最初の値（70%・70%・80%・60%）に戻しますか？")) return; const nf=Object.assign({},data); delete nf.nsFrameDefault; persist(nf); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
       <XlPreviewAuto rev={pvRev} getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
       {pvEdit&&<div style={{height:"46vh"}}/>}
-      {pvEdit&&<PvEditSheet fields={PV_FIELDS.filter(x=>noAiForm!=="lite"||x.k!=="special")} note="ここで直した文章は、この日のこの方のExcelに使われます（記録そのものは変わりません）。【利用のご様子まとめ】は記録ページのまとめ欄も一緒に変わります。"
+      {pvEdit&&<PvEditSheet fields={PV_FIELDS.filter(x=>noAiForm!=="lite"||x.k!=="special")} note="ここで直した文章は、この日のこの方のExcelに使われます。【夕食・朝食メニュー】と【利用のご様子まとめ】は、記録ページのメニュー・まとめ欄も一緒に変わります（記録ページで直しても、ここに入ります）。【サービス内容】を直したあとに記録が増えたときは、増えた記録が時刻の位置に自動で入ります。"
         getVal={(k)=>{ const b=noAiBody(); if(k==="nextRequest"){ const o=nsTextOf(data,date,user); return o.nextRequest!=null?o.nextRequest:((f&&f.name===user&&f.nextRequest)||""); } return String(b[k]==null?"":b[k]); }}
-        isOv={(k)=>(k==="appearance"||k==="nextVisitDate")?false:nsTextOf(data,date,user)[k]!=null}
-        onSave={(k,v)=>{ if(k==="nextVisitDate"){ persist(Object.assign({},data,nextVisitPatch(data,date,user,v))); if(f&&f.name===user) setF(p=>Object.assign({},p,{nextVisitDate:v})); } else if(k==="appearance"){ const cur=matomeOf(data,date,user); persist(Object.assign({},data,matomePatch(data,date,user,Object.assign({},cur||{status:"draft"},{text:v,by:me.name,at:new Date().toISOString()})))); } else persist(Object.assign({},data,nsTextPatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }}
-        onReset={(k)=>{ persist(Object.assign({},data,nsTextPatch(data,date,user,k,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        isOv={(k)=>(k==="appearance"||k==="nextVisitDate"||k==="dinnerMenu"||k==="breakfastMenu")?false:nsTextOf(data,date,user)[k]!=null}
+        onSave={(k,v)=>{ if(k==="nextVisitDate"){ persist(Object.assign({},data,nextVisitPatch(data,date,user,v))); if(f&&f.name===user) setF(p=>Object.assign({},p,{nextVisitDate:v})); } else if(k==="appearance"){ const cur=matomeOf(data,date,user); persist(Object.assign({},data,matomePatch(data,date,user,Object.assign({},cur||{status:"draft"},{text:v,by:me.name,at:new Date().toISOString()})))); }
+          else if(k==="dinnerMenu"||k==="breakfastMenu"){ /* ver.259: 夕食・朝食メニューは記録ページの「この日のメニュー」と同じものを直す */ const sl=k==="breakfastMenu"?"b":"d"; const d1=Object.assign({},data,mealMenuPatch(data,date,sl,v)); persist(Object.assign({},d1,nsTextPatch(d1,date,user,k,null))); setMenuEd(p=>Object.assign({},p,{[sl]:null})); }
+          else if(k==="program"){ const d1=Object.assign({},data,nsTextPatch(data,date,user,"program",v)); persist(Object.assign({},d1,nsTextPatch(d1,date,user,"programBase",autoProgram()))); }
+          else persist(Object.assign({},data,nsTextPatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onReset={(k)=>{ let d1=Object.assign({},data,nsTextPatch(data,date,user,k,null)); if(k==="program") d1=Object.assign({},d1,nsTextPatch(d1,date,user,"programBase",null)); persist(d1); setTimeout(()=>setPvRev(r=>r+1),300); }}
         onClose={()=>setPvEdit(false)} hint={(k)=>{ if(k!=="nextRequest") return ""; const a=activeNotices(date); return a.length?("📢 この下に共通連絡が自動で付きます："+a.join(" ／ ")):"（この日の共通連絡はありません）"; }}/>}
       <div className="row-end" style={{marginTop:8,gap:8,flexWrap:"wrap"}}><Btn kind="ghost2" onClick={()=>noAiOut("share")}>🔗 共有・保存</Btn><Btn onClick={()=>noAiOut("dl")}>⬇ このままExcel出力</Btn></div>
     </Modal>}
@@ -2017,7 +2028,7 @@ function Nisshi({me,data,persist}){
       {pvEdit&&<PvEditSheet fields={PV_FIELDS} note="日誌のフォームにも反映されます。最後に「💾 下書き保存」を押してください（メニュー・担当職員・他利用者は、この日のExcel用として保存されます）。"
         getVal={(k)=>{ const o=nsTextOf(data,date,f.name||user); if(PV_COMPUTED[k]) return o[k]!=null?o[k]:String(k==="dinnerMenu"?menuShown("d"):k==="breakfastMenu"?menuShown("b"):k==="staff"?staffOut():otherUsersLabel(data,date,f.name||user)); return String(f[k]==null?"":f[k]); }}
         isOv={(k)=>!!PV_COMPUTED[k]&&nsTextOf(data,date,f.name||user)[k]!=null}
-        onSave={(k,v)=>{ if(k==="nextVisitDate"){ persist(Object.assign({},data,nextVisitPatch(data,date,f.name||user,v))); setF(p=>Object.assign({},p,{nextVisitDate:v})); } else if(PV_COMPUTED[k]) persist(Object.assign({},data,nsTextPatch(data,date,f.name||user,k,v))); else setF(p=>Object.assign({},p,{[k]:v})); setTimeout(()=>setPvRev(r=>r+1),300); }}
+        onSave={(k,v)=>{ if(k==="nextVisitDate"){ persist(Object.assign({},data,nextVisitPatch(data,date,f.name||user,v))); setF(p=>Object.assign({},p,{nextVisitDate:v})); } else if(k==="dinnerMenu"||k==="breakfastMenu"){ const sl=k==="breakfastMenu"?"b":"d"; const d1=Object.assign({},data,mealMenuPatch(data,date,sl,v)); persist(Object.assign({},d1,nsTextPatch(d1,date,f.name||user,k,null))); setMenuEd(p=>Object.assign({},p,{[sl]:null})); } else if(PV_COMPUTED[k]) persist(Object.assign({},data,nsTextPatch(data,date,f.name||user,k,v))); else setF(p=>Object.assign({},p,{[k]:v})); setTimeout(()=>setPvRev(r=>r+1),300); }}
         onReset={(k)=>{ persist(Object.assign({},data,nsTextPatch(data,date,f.name||user,k,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
         onClose={()=>setPvEdit(false)} hint={(k)=>{ if(k!=="nextRequest") return ""; const a=activeNotices(date); return a.length?("📢 この下に共通連絡が自動で付きます："+a.join(" ／ ")):"（この日の共通連絡はありません）"; }}/>}
       <div className="row-end" style={{marginTop:10}}><Btn kind="ghost2" onClick={()=>setXpv(false)}>閉じる</Btn><Btn onClick={()=>{setXpv(false);toExcel();}}>⬇ このままExcel出力</Btn></div>
@@ -3360,7 +3371,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.258〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.259〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4594,6 +4605,15 @@ async function xlsxModel(buf){
 /* ver.220: プレビューの拡大・縮小（2本指のピンチ・＋－ボタン）。zoom=0 は「画面に合わせる」 */
 /* ver.222: プレビューを見ながら直した文章（利用日×利用者）。Excelに出すときに自動の文章より優先する */
 function addDaysYmd(ds,n){ const p=String(ds||"").split("-").map(Number); if(p.length!==3||!p[0]) return ds; const d=new Date(p[0],p[1]-1,p[2]+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+/* ver.259: プレビューで直したサービス内容（ovText）に、そのあと増えた記録を足し、消えた記録を外す。baseText は直したときの元の文 */
+function progMerge(ovText,baseText,autoText){ const L=(t)=>String(t||"").split("\n").map(x=>x.replace(/\s+$/,"")).filter(x=>x.trim());
+  const ov=L(ovText), au=L(autoText); const tmOf=(l)=>{ const m=l.match(/^(\d{1,2}):(\d{2})/); if(!m) return null; const h=+m[1], mi=+m[2]; return ((h<12?h+24:h)*60)+mi; };
+  let add, rem=[];
+  if(baseText!=null){ const bs=L(baseText), bset=new Set(bs), aset=new Set(au); add=au.filter(l=>!bset.has(l)); rem=bs.filter(l=>!aset.has(l)); }
+  else { const tset=new Set(ov.map(l=>(l.match(/^(\d{1,2}:\d{2})/)||[])[1]).filter(Boolean)); add=au.filter(l=>{ const t=(l.match(/^(\d{1,2}:\d{2})/)||[])[1]; return t&&!tset.has(t); }); }
+  const remSet=new Set(rem); let out=ov.filter(l=>!remSet.has(l));
+  add.forEach(l=>{ const t=tmOf(l); let i=out.length; if(t!=null){ for(let j=0;j<out.length;j++){ const tj=tmOf(out[j]); if(tj!=null&&tj>t){ i=j; break; } } } out.splice(i,0,l); });
+  return out.join("\n"); }
 function nsTextOf(data,date,user){ return (((data&&data.nsText)||{})[date]||{})[normName(user)]||{}; }
 function nsTextPatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsText)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(v==null) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsText:all}; }
 /* ver.233: 試しのフォームの枠の高さを、プレビューを見ながら手で調整（利用日×利用者。1段=10%） */
