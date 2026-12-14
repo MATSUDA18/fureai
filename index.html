@@ -418,7 +418,7 @@
   .pvi-box{background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:92vh;display:flex;flex-direction:column;gap:8px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);}
   .pvi-h{display:flex;justify-content:space-between;align-items:center;color:#B25E77;font-size:16px;} .pvi-x{border:1px solid #E3C9D2;background:#fff;border-radius:10px;padding:6px 12px;font-weight:800;color:#B25E77;}
   .pvi-msg{font-size:14px;line-height:1.6;color:#5A4E54;} .pvi-img{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid #EEE;border-radius:8px;background:#f6f2f4;} .pvi-img img{width:100%;display:block;}
-  .pvi-btns{display:flex;flex-direction:column;gap:6px;} .pvi-main{border:none;background:#C9788F;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;}
+  .pvi-btns{display:flex;flex-direction:column;gap:6px;} .pvi-mg{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#5A4E54;} .pvi-mg button{width:40px;height:36px;border:1px solid #E8C9D3;background:#fff;border-radius:10px;font-size:18px;font-weight:800;color:#C9788F;} .pvi-mg b{min-width:46px;text-align:center;font-size:16px;} .pvi-mg small{flex-basis:100%;text-align:center;font-size:11px;color:#9A8A90;} .pvi-main{border:none;background:#C9788F;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;}
   .pve-hint{margin:0;background:#FFF7E6;border:1px solid #F0D9A8;color:#8A6B2E;border-radius:8px;padding:4px 8px;}
   .cn-editing{background:#EEF5FB;border-radius:8px;}
   .pve-open{width:100%;margin:0 0 8px;padding:10px;border:1.5px dashed #D9A8B8;background:#FFF6F8;color:#B0607A;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;}
@@ -3387,7 +3387,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.260〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.261〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4654,17 +4654,23 @@ function FrameAdj({val,def,isAdmin,onChange,onReset,onSetDef,onResetDef}){ const
   </div>; }
 /* ver.225: プレビューの紙面だけを印刷。iPhone（ホーム画面のアプリ）でも動くよう、食事カレンダーの印刷と同じく
    押した瞬間に新しい画面を開き、「プリント」ボタン付きの印刷用ページを出す（A4縦・1枚に収まる大きさ） */
+/* ver.261: 印刷の左右の余白（mm）。端末ごとに覚える（プリンターで余白が違うため）。最初は12mm */
+function prMarginMm(){ try{ const r=localStorage.getItem("mizuho_print_margin"); if(r!=null&&r!==""){ const v=Number(r); if(v>=0&&v<=30) return v; } }catch(e){} return 12; }
+function prMarginSet(v){ v=Math.max(0,Math.min(30,Math.round(v))); try{ localStorage.setItem("mizuho_print_margin",String(v)); }catch(e){} return v; }
 function printPaperWin(el,w,h){ if(!el) return; const cl=el.cloneNode(true); cl.removeAttribute("style"); cl.id="pv";
   /* ver.226: zoomで縮めると罫線（1px）が消え、iPhoneは小さい文字を自動で大きくするため、プレビューと同じ「縮小表示(transform)」にして、文字の自動拡大も止める */
-  const W=Math.ceil(w), H=Math.ceil(h); const z=Math.min(733/Math.max(1,W),1050/Math.max(1,H));
-  const css="@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff;-webkit-text-size-adjust:100%;text-size-adjust:100%;}"
+  const W=Math.ceil(w), H=Math.ceil(h); const MM=prMarginMm(); const pxmm=96/25.4; const z=Math.min((210-2*MM)*pxmm/Math.max(1,W),(297-16)*pxmm/Math.max(1,H));
+  const css="@page{size:A4 portrait;margin:8mm "+MM+"mm}html,body{margin:0;padding:0;background:#fff;-webkit-text-size-adjust:100%;text-size-adjust:100%;}"
    +"#bar{position:fixed;top:0;left:0;right:0;background:#B25E77;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;font-family:sans-serif;font-size:13px;z-index:9;box-shadow:0 2px 6px rgba(0,0,0,.2);}#bar button{background:#fff;color:#B25E77;border:none;border-radius:999px;padding:9px 20px;font-size:15px;font-weight:700;white-space:nowrap;}"
    +"#box{position:relative;overflow:hidden;}#pv{position:absolute;left:0;top:0;width:"+W+"px;box-sizing:border-box;padding:8px;background:#fff;transform-origin:0 0;-webkit-text-size-adjust:100%;}"
    +"table.xr-t{border-collapse:collapse;table-layout:fixed;font-family:'Yu Gothic','游ゴシック','YuGothic','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;font-size:14.67px;color:#000;}table.xr-t td{padding:0;overflow:visible;}.xr-c{padding:0 3px;line-height:1.3;box-sizing:border-box;overflow-wrap:anywhere;}"
    +"@media screen{#wrap{margin-top:58px;padding:0 2px;}}"
-   +"@media print{#bar{display:none!important;}#wrap{margin:0!important;padding:0!important;}#box{width:"+(W*z).toFixed(1)+"px!important;height:"+(H*z).toFixed(1)+"px!important;}#pv{transform:scale("+z.toFixed(4)+")!important;}}";
-  const html="<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>利用日誌 印刷</title><style>"+css+"</style></head><body><div id='bar'><span>右の「プリント」で印刷できます。</span><span style='display:flex;gap:6px'><button type='button' onclick='window.print()'>プリント</button><button type='button' onclick='window.close()'>閉じる</button></span></div><div id='wrap'><div id='box'>"+cl.outerHTML+"</div></div>"
-   +"<script>(function(){var b=document.getElementById('box'),p=document.getElementById('pv');function fit(){var s=Math.min(1,(window.innerWidth-4)/"+W+");b.style.width=("+W+"*s)+'px';b.style.height=("+H+"*s)+'px';p.style.transform='scale('+s+')';}fit();window.addEventListener('resize',fit);var imgs=[].slice.call(document.images),n=imgs.length;function go(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},400);}if(!n)go();else{var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)go();}else{i.onload=i.onerror=function(){if(++k===n)go();};}});}})();<\/script></body></html>";
+   +"@media print{#bar{display:none!important;}#wrap{margin:0!important;padding:0!important;}}";
+  /* 余白を変えたときに作り直す印刷用の決まり（@page と縮小率） */
+  const pgFn="function pg(M){var px=96/25.4,z=Math.min((210-2*M)*px/"+W+",(297-16)*px/"+H+");document.getElementById('pg').textContent='@page{size:A4 portrait;margin:8mm '+M+'mm}@media print{#box{width:'+("+W+"*z).toFixed(1)+'px!important;height:'+("+H+"*z).toFixed(1)+'px!important;}#pv{transform:scale('+z.toFixed(4)+')!important;}}';document.getElementById('mmv').textContent=M+'mm';}"
+   +"var MM="+MM+";function adj(d){MM=Math.max(0,Math.min(30,MM+d));try{localStorage.setItem('mizuho_print_margin',String(MM));}catch(e){}pg(MM);}";
+  const html="<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>利用日誌 印刷</title><style>"+css.replace(/@page\{[^}]*\}/,"")+"</style><style id='pg'></style></head><body><div id='bar'><span>右の「プリント」で印刷できます。</span><span style='display:flex;gap:6px;align-items:center'><span style='white-space:nowrap'>左右の余白</span><button type='button' style='padding:6px 12px' onclick='adj(-2)'>－</button><b id='mmv' style='min-width:40px;text-align:center'></b><button type='button' style='padding:6px 12px' onclick='adj(2)'>＋</button><button type='button' onclick='window.print()'>プリント</button><button type='button' onclick='window.close()'>閉じる</button></span></div><div id='wrap'><div id='box'>"+cl.outerHTML+"</div></div>"
+   +"<script>"+pgFn+"pg(MM);(function(){var b=document.getElementById('box'),p=document.getElementById('pv');function fit(){var s=Math.min(1,(window.innerWidth-4)/"+W+");b.style.width=("+W+"*s)+'px';b.style.height=("+H+"*s)+'px';p.style.transform='scale('+s+')';}fit();window.addEventListener('resize',fit);var imgs=[].slice.call(document.images),n=imgs.length;function go(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},400);}if(!n)go();else{var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)go();}else{i.onload=i.onerror=function(){if(++k===n)go();};}});}})();<\/script></body></html>";
   const win=window.open("","_blank"); if(!win){ alert("印刷用の画面を開けませんでした（ポップアップがブロックされています）。設定をご確認ください。"); return; }
   win.document.open(); win.document.write(html); win.document.close(); }
 /* ver.227: iPhone・iPad では別画面を開かず、紙面を画像にして「共有メニュー → プリント」で印刷する
@@ -4682,11 +4688,17 @@ function printPaper(el,w,h){ if(!el) return; if(!_isIOS()){ printPaperWin(el,w,h
   (async()=>{ try{ const h2c=await loadH2C(); const cv0=await h2c(cl,{scale:2,backgroundColor:"#fff",useCORS:true,logging:false,width:Math.ceil(w),windowWidth:Math.ceil(w)}); host.remove();
       /* ver.234: 画像そのものをA4（縦横比 210:297）にして、紙面を上から横幅いっぱいに置く。
          紙面の縦横比のままだと、iPhoneの印刷が用紙に合わせて縮め、横幅が狭くなることがあるため */
-      const cv=document.createElement("canvas"); cv.width=cv0.width; cv.height=Math.round(cv0.width*297/210); const cx=cv.getContext("2d"); cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height);
-      { const k=Math.min(1,cv.height/cv0.height); const dw=cv0.width*k, dh=cv0.height*k; cx.drawImage(cv0,(cv.width-dw)/2,0,dw,dh); }
-      const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("画像を作れませんでした"); const url=URL.createObjectURL(blob); const name="利用日誌_"+new Date().toISOString().slice(0,10)+".png"; const file=new File([blob],name,{type:"image/png"});
+      /* ver.261: 左右（と上）の余白をつけてA4の画像にする。余白は「－」「＋」で変えられ、端末に覚える */
+      let MM=prMarginMm(); let url="", file=null; const name="利用日誌_"+new Date().toISOString().slice(0,10)+".png";
+      const im=document.createElement("img"); imgBox.appendChild(im);
+      const draw=async()=>{ const cv=document.createElement("canvas"); cv.width=cv0.width; cv.height=Math.round(cv0.width*297/210); const cx=cv.getContext("2d"); cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height);
+        const mx=cv.width*MM/210, my=cv.width*Math.max(6,Math.min(MM,12))/210; const aw=cv.width-2*mx, ah=cv.height-2*my; const k=Math.min(aw/cv0.width,ah/cv0.height); const dw=cv0.width*k, dh=cv0.height*k; cx.drawImage(cv0,(cv.width-dw)/2,my,dw,dh);
+        const blob=await new Promise(r=>cv.toBlob(r,"image/png")); if(!blob) throw new Error("画像を作れませんでした"); if(url) URL.revokeObjectURL(url); url=URL.createObjectURL(blob); file=new File([blob],name,{type:"image/png"}); im.src=url; mv.textContent=MM+"mm"; };
+      const mrow=document.createElement("div"); mrow.className="pvi-mg"; mrow.innerHTML="<span>左右の余白</span><button type='button' data-d='-2'>－</button><b></b><button type='button' data-d='2'>＋</button><small>（狭い・広いときに調整。この端末に覚えます）</small>"; const mv=mrow.querySelector("b");
+      mrow.querySelectorAll("button").forEach(b=>b.onclick=async()=>{ MM=prMarginSet(MM+Number(b.getAttribute("data-d"))); await draw(); });
+      await draw();
       msg.innerHTML="下の「📤 プリント」を押すと共有メニューが開きます。メニューの中の<b>「プリント」</b>を選ぶと印刷できます（A4・1枚）。";
-      const im=document.createElement("img"); im.src=url; imgBox.appendChild(im);
+      btns.appendChild(mrow);
       const b1=document.createElement("button"); b1.type="button"; b1.className="pvi-main"; b1.textContent="📤 プリント（共有メニューを開く）"; b1.onclick=async()=>{ try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"利用日誌"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; } const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); msg.textContent="共有メニューを開けなかったため、画像を保存しました。写真アプリから印刷してください。"; };
       btns.appendChild(b1);
     }catch(e){ try{ host.remove(); }catch(_){} msg.textContent="印刷用の画像を作れませんでした（"+String(e&&e.message||e)+"）。通信状況を確認するか、Excel出力したファイルから印刷してください。"; } })(); }
