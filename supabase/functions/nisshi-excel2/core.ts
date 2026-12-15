@@ -418,7 +418,11 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   if (nameMark && refFs) { const nc = ws.getCell(nameMark.r, nameMark.c); const nf = nc.font || {}; const want = Math.round(refFs * 1.2); if (!nf.size || nf.size < want) nc.font = Object.assign({}, nf, { size: want }); }
   const cpx = (c: number) => Math.round(colW(c) * PXW + 5); const rpx = (r: number) => (ws.getRow(r).height || 15) * 4 / 3;
   // ver.264: 写真は欄の一番下ではなく、文字のすぐ下に置く（文字と写真のあいだを空けすぎない）。欄が低いときは欄の下端に合わせる
-  bandJobs.forEach((j) => { const tot = j.phPx.length ? Math.max(...j.phPx.map((q) => q.h)) : 0; const txtPx = j.text ? (wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * aFs * 1.45 + 6) * 4 / 3 : 0; let off = 0; j.photos.forEach((d, k) => { const q = j.phPx[k]; imgJobs.push({ g: j.g, data: d, kind: "bottom", slot: k, w: q.w, bh: q.h, off, tot, txt: txtPx }); off += q.w + BAND_GAP; }); });
+  /* 4つの時間帯の写真は上端をそろえる：いちばん長い文章の下にそろえ、入りきらなければ全部いっしょに下端側へ */
+  const bandPJ = bandJobs.filter((j) => j.phPx.length);
+  const bandTot = bandPJ.length ? Math.max(...bandPJ.map((j) => Math.max(...j.phPx.map((q) => q.h)))) : 0;
+  const bandTxt = bandPJ.length ? Math.max(...bandPJ.map((j) => j.text ? (wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * aFs * 1.45 + 6) * 4 / 3 : 0)) : 0;
+  bandJobs.forEach((j) => { const tot = bandTot; const txtPx = bandTxt; let off = 0; j.photos.forEach((d, k) => { const q = j.phPx[k]; imgJobs.push({ g: j.g, data: d, kind: "bottom", slot: k, w: q.w, bh: q.h, off, tot, txt: txtPx }); off += q.w + BAND_GAP; }); });
   const placed: any[] = [];
   for (const job of imgJobs) {
     const m = String(job.data).match(/^data:image\/(png|jpe?g|gif);base64,(.*)$/); if (!m) continue;
