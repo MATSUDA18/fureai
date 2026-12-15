@@ -201,7 +201,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   const baseH: Record<number, number> = {}; const tH = (r: number) => (baseH[r] ?? (baseH[r] = ws.getRow(r).height || 18));
   const actJobs: { r: number; cell: any; titleW: number; dCell: any; dW: number; nar: boolean; content: string; titleStr: string; base: number; lines: string[]; hour: number }[] = [];
   const menuJobs: { cell: any; g: Rng; label: string; body: string; eat: string; inBox: boolean; photoW: number; textUnits: number; base: number; nm: string; color: any }[] = [];
-  const imgJobs: { g: Rng; data: string; kind: "full" | "right" | "belowLabel" | "bottom"; w?: number; slot?: number; bh?: number; off?: number; tot?: number }[] = [];
+  const imgJobs: { g: Rng; data: string; kind: "full" | "right" | "belowLabel" | "bottom"; w?: number; slot?: number; bh?: number; off?: number; tot?: number; txt?: number }[] = [];
   let matome: { g: Rng; cell: any } | null = null;
   const blockMode = names.has("活動記録"); let block: { g: Rng; cell: any } | null = null;
   // 試しのフォーム：活動記録を時間帯（夕方・夜・深夜・朝）の欄に分けて、1行1件で縦に並べる
@@ -396,8 +396,6 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   if (bandJobs.length && f.frame && typeof f.frame === "object") {
     const fr = f.frame; const scaleRows = (g: Rng | null | undefined, k: string) => { const st = Number(fr[k] || 0); if (!st || !g) return; const fac = Math.max(0.3, 1 + st * 0.1); for (let r = g.r1; r <= g.r2; r++) L.H[r] = Math.max(6, (L.H[r] ?? tH(r)) * fac); };
     scaleRows(bandJobs[0].g, "band");
-    // ver.262: 写真のある時間帯の欄は、縮めても「文字＋写真」が入る高さより低くしない（写真と文字が重ならないように）
-    if (bandJobs.some((j) => j.photos.length) && L.bandNeed > 0) { const g = bandJobs[0].g; let tot = 0; for (let r = g.r1; r <= g.r2; r++) tot += (L.H[r] ?? tH(r)); if (tot < L.bandNeed) { const k = L.bandNeed / Math.max(1, tot); for (let r = g.r1; r <= g.r2; r++) L.H[r] = (L.H[r] ?? tH(r)) * k; } }
     scaleRows(menuJobs.length ? menuJobs[0].g : null, "meal"); scaleRows(matome ? matome.g : null, "matome");
     const rq = marks.find((m) => m.name === "次回へのお願い"); scaleRows(rq ? rngOf(rq.r, rq.c) : null, "req");
   }
@@ -419,7 +417,8 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
   if (matome && appear) matome.cell.font = Object.assign({}, matome.cell.font || {}, { size: L.mFs });
   if (nameMark && refFs) { const nc = ws.getCell(nameMark.r, nameMark.c); const nf = nc.font || {}; const want = Math.round(refFs * 1.2); if (!nf.size || nf.size < want) nc.font = Object.assign({}, nf, { size: want }); }
   const cpx = (c: number) => Math.round(colW(c) * PXW + 5); const rpx = (r: number) => (ws.getRow(r).height || 15) * 4 / 3;
-  bandJobs.forEach((j) => { const tot = j.phPx.length ? Math.max(...j.phPx.map((q) => q.h)) : 0; let off = 0; j.photos.forEach((d, k) => { const q = j.phPx[k]; imgJobs.push({ g: j.g, data: d, kind: "bottom", slot: k, w: q.w, bh: q.h, off, tot }); off += q.w + BAND_GAP; }); });
+  // ver.264: 写真は欄の一番下ではなく、文字のすぐ下に置く（文字と写真のあいだを空けすぎない）。欄が低いときは欄の下端に合わせる
+  bandJobs.forEach((j) => { const tot = j.phPx.length ? Math.max(...j.phPx.map((q) => q.h)) : 0; const txtPx = j.text ? (wrapLines(j.text, widthOf(j.g), aFs, DIV_WIDE) * aFs * 1.45 + 6) * 4 / 3 : 0; let off = 0; j.photos.forEach((d, k) => { const q = j.phPx[k]; imgJobs.push({ g: j.g, data: d, kind: "bottom", slot: k, w: q.w, bh: q.h, off, tot, txt: txtPx }); off += q.w + BAND_GAP; }); });
   const placed: any[] = [];
   for (const job of imgJobs) {
     const m = String(job.data).match(/^data:image\/(png|jpe?g|gif);base64,(.*)$/); if (!m) continue;
@@ -431,7 +430,7 @@ export function fillMarked(wb: any, ws: any, f: any, imgs: { day?: string | null
     // 時間帯の欄の写真：欄の下に、左から2つの枠（左半分・右半分）に1枚ずつ。1枚だけのときも左半分に入れて左詰めにそろえる
     // ver.235: 時間帯の欄の写真は、欄の下に左詰めで縦に積む（1枚ずつ以前の1.2倍の大きさ）
     // ver.237: 欄の下に横に並べる（off は左からの位置）。2枚の上の端をそろえる
-    if (job.kind === "bottom") { w = job.w || 100; h = job.bh || 75; x0 = 4 + (job.off || 0); y0 = Math.max(4, H - 4 - (job.tot || h)); }
+    if (job.kind === "bottom") { w = job.w || 100; h = job.bh || 75; x0 = 4 + (job.off || 0); y0 = Math.max(4, Math.min((job.txt || 0) + 6, H - 4 - (job.tot || h))); }
     if (w < 10 || h < 10 || !sz.w || !sz.h) continue;
     const s = Math.min(w / sz.w, h / sz.h); const dw = sz.w * s, dh = sz.h * s; const x = job.kind === "bottom" ? x0 : x0 + (w - dw) / 2, y = job.kind === "bottom" ? y0 : y0 + (h - dh) / 2;
     const anchor = (px: number, py: number) => { let c = g.c1, xx = px; while (c < g.c2 && xx > cpx(c)) { xx -= cpx(c); c++; } let r = g.r1, yy = py; while (r < g.r2 && yy > rpx(r)) { yy -= rpx(r); r++; } return { nativeCol: c - 1, nativeColOff: Math.round(Math.max(0, xx) * 9525), nativeRow: r - 1, nativeRowOff: Math.round(Math.max(0, yy) * 9525) }; };

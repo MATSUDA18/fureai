@@ -1888,6 +1888,7 @@ function Nisshi({me,data,persist}){
         <span className="rec-item"><button className="link-btn" onClick={()=>openNs(r)}>開く</button></span>
         <button className="mini-del" onClick={()=>delNs(r.id)}>🗑</button></div>))}</div>
     </div>}
+    <button type="button" className="past-go" onClick={()=>{ REC_JUMP.past={date,user}; goTab("pastrec"); }}>🕰 過去の記録をつける（{fmtDate(date)}・{user}さん）</button>
     {mode==="edit"&&<>
     <div className="rec-users" style={{gridTemplateColumns:"repeat(4,1fr)"}}>{dayUsers.map(u=>(<button key={u} className={"ruser "+(user===u?"on":"")} onClick={()=>{setUser(u);}}>{u}</button>))}</div>
     <div className="tl-datenav">
@@ -1919,7 +1920,7 @@ function Nisshi({me,data,persist}){
           <div className="row-end"><Btn kind="ghost2" onClick={()=>{ const merged=progMerge(ov.program,ov.programBase,autoProgram()); const d1=Object.assign({},data,nsTextPatch(data,date,user,"program",merged)); persist(Object.assign({},d1,nsTextPatch(d1,date,user,"programBase",autoProgram()))); setTimeout(()=>setPvRev(r=>r+1),300); }}>確認しました</Btn></div></div>; })()}
       {noAiForm==="lite"&&<FrameAdj val={nsFrameEff(data,date,user)} def={nsFrameDef(data)} isAdmin={!!(me&&me.isAdmin)} onChange={(k,v)=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }} onReset={()=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
         onSetDef={(vals)=>{ if(!confirm("いまの枠の高さ（"+FRAME_ITEMS.map(x=>x.label+" "+(100+Number(vals[x.k]||0)*10)+"%").join("・")+"）を、全員・全日の基本にしますか？\n（手で直した日はその値のままです）")) return; const nf=Object.assign({},data,{nsFrameDefault:Object.assign({},vals)}); const fx=nsFramePatch(nf,date,user,null); persist(Object.assign({},nf,fx)); setTimeout(()=>setPvRev(r=>r+1),300); }}
-        onResetDef={()=>{ if(!confirm("基本の枠の高さを、最初の値（70%・70%・80%・60%）に戻しますか？")) return; const nf=Object.assign({},data); delete nf.nsFrameDefault; persist(nf); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
+        onResetDef={()=>{ if(!confirm("基本の枠の高さを、最初の値（50%・70%・80%・60%）に戻しますか？")) return; const nf=Object.assign({},data); delete nf.nsFrameDefault; persist(nf); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
       <XlPreviewAuto rev={pvRev} getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
       {!pvEdit&&<button className="pve-open" style={{marginTop:10}} onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら記録以外の文章を直す</button>}
       {!pvEdit&&<details className="pv-jump"><summary>📝 記録を直す（タップで記録ページのその記録を開きます）</summary>
@@ -2555,8 +2556,8 @@ function Records({me,data,persist,reload,past}){
   const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);});
   const [note,setNote]=useState(""); const [toast,setToast]=useState("");
   /* ver.263: 「過去の記録」ページ（past）では、最初から日時を指定して記録するモード。前の勤務日・16:00 から始める */
-  const [useTime,setUseTime]=useState(!!past); const [mDate,setMDate]=useState(()=>{ if(!past) return iso(new Date()); const n=new Date(); const cur=(n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?addDays(n,-1):n; return iso(addDays(cur,-1)); }); const [mH,setMH]=useState("16"); const [mM,setMM]=useState("00");
-  useEffect(()=>{ if(!past) return; document.body.classList.add("past-bg"); return ()=>document.body.classList.remove("past-bg"); },[past]);
+  const [useTime,setUseTime]=useState(!!past); const [mDate,setMDate]=useState(()=>{ if(!past) return iso(new Date()); if(REC_JUMP.past&&REC_JUMP.past.date) return REC_JUMP.past.date; const n=new Date(); const cur=(n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?addDays(n,-1):n; return iso(addDays(cur,-1)); }); const [mH,setMH]=useState("16"); const [mM,setMM]=useState("00");
+  useEffect(()=>{ if(!past) return; document.body.classList.add("past-bg"); const pj=REC_JUMP.past; REC_JUMP.past=null; if(pj&&pj.user) setSel([pj.user]); return ()=>document.body.classList.remove("past-bg"); },[past]);
   const [view,setView]=useState("log"); const [photos,setPhotos]=useState(null);
   const [busy,setBusy]=useState(false); const [pv,setPv]=useState(null); const [pvCrop,setPvCrop]=useState(false);
   const [editItems,setEditItems]=useState(false); const [newItem,setNewItem]=useState(""); const [newCat,setNewCat]=useState(""); const [newItemCat,setNewItemCat]=useState(""); const [nVars,setNVars]=useState(""); const [nMulti,setNMulti]=useState(false); const [openCats,setOpenCats]=useState({});
@@ -3396,7 +3397,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.263〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.264〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4649,8 +4650,8 @@ function nsTextOf(data,date,user){ return (((data&&data.nsText)||{})[date]||{})[
 function nsTextPatch(data,date,user,k,v){ const all=Object.assign({},(data&&data.nsText)||{}); const day=Object.assign({},all[date]||{}); const u=normName(user); const cur=Object.assign({},day[u]||{}); if(v==null) delete cur[k]; else cur[k]=v; if(Object.keys(cur).length) day[u]=cur; else delete day[u]; if(Object.keys(day).length) all[date]=day; else delete all[date]; return {nsText:all}; }
 /* ver.233: 試しのフォームの枠の高さを、プレビューを見ながら手で調整（利用日×利用者。1段=10%） */
 function nsFrameOf(data,date,user){ return (((data&&data.nsFrame)||{})[date]||{})[normName(user)]||{}; }
-/* ver.250: 枠の高さの基本（デフォルト）。上から サービス内容70%・食事メニュー70%・ご様子まとめ80%・次回へのお願い60%（1段=10%）。設定で変えられる */
-const NS_FRAME_DEF0={band:-3,meal:-3,matome:-2,req:-4};
+/* ver.250→264: 枠の高さの基本（デフォルト）。上から サービス内容50%（ver.264）・食事メニュー70%・ご様子まとめ80%・次回へのお願い60%（1段=10%）。設定で変えられる */
+const NS_FRAME_DEF0={band:-5,meal:-3,matome:-2,req:-4};
 function nsFrameDef(data){ const d=data&&data.nsFrameDefault; return (d&&typeof d==="object")?Object.assign({},NS_FRAME_DEF0,d):Object.assign({},NS_FRAME_DEF0); }
 /* 実際に使う値：その日その方に手で直した値があればそれ、なければ基本 */
 function nsFrameEff(data,date,user){ return Object.assign({},nsFrameDef(data),nsFrameOf(data,date,user)); }
@@ -4658,10 +4659,10 @@ function nsFramePatch(data,date,user,k,v){ const all=Object.assign({},(data&&dat
 const FRAME_ITEMS=[{k:"band",label:"サービス内容"},{k:"meal",label:"食事メニュー"},{k:"matome",label:"ご様子まとめ"},{k:"req",label:"次回へのお願い"}];
 function FrameAdj({val,def,isAdmin,onChange,onReset,onSetDef,onResetDef}){ const v=val||{}; const d=def||{}; const any=FRAME_ITEMS.some(x=>Number(v[x.k]||0)!==Number(d[x.k]||0)); const defIs0=FRAME_ITEMS.every(x=>Number(d[x.k]||0)===Number(NS_FRAME_DEF0[x.k]||0)); const pct=(st)=>(100+Number(st||0)*10)+"%";
   return <div className="fra"><div className="fra-h"><b>↕ 枠の高さ</b><span className="tiny">押すとプレビューが作り直されます（この日のこの方だけ）</span></div>
-    {FRAME_ITEMS.map(x=>{ const st=Number(v[x.k]||0); const dv=Number(d[x.k]||0); return <div key={x.k} className="fra-r"><span className="fra-l">{x.label}<small className="fra-d">基本{pct(dv)}</small></span><button type="button" aria-label={x.label+"を低く"} disabled={st<=-6} onClick={()=>onChange(x.k,st-1)}>－</button><b className={st!==dv?"fra-v on":"fra-v"}>{pct(st)}</b><button type="button" aria-label={x.label+"を高く"} disabled={st>=10} onClick={()=>onChange(x.k,st+1)}>＋</button></div>; })}
+    {FRAME_ITEMS.map(x=>{ const st=Number(v[x.k]||0); const dv=Number(d[x.k]||0); return <div key={x.k} className="fra-r"><span className="fra-l">{x.label}<small className="fra-d">基本{pct(dv)}</small></span><button type="button" aria-label={x.label+"を低く"} disabled={st<=-7} onClick={()=>onChange(x.k,st-1)}>－</button><b className={st!==dv?"fra-v on":"fra-v"}>{pct(st)}</b><button type="button" aria-label={x.label+"を高く"} disabled={st>=10} onClick={()=>onChange(x.k,st+1)}>＋</button></div>; })}
     <div className="fra-f">{any&&<button type="button" className="link-btn" onClick={onReset}>↩ 基本の高さに戻す</button>}
       {isAdmin&&any&&onSetDef&&<button type="button" className="link-btn" onClick={()=>onSetDef(v)}>⭐ この高さを基本にする</button>}
-      {isAdmin&&!defIs0&&onResetDef&&<button type="button" className="link-btn" onClick={onResetDef}>基本を最初の値（70・70・80・60%）に戻す</button>}</div>
+      {isAdmin&&!defIs0&&onResetDef&&<button type="button" className="link-btn" onClick={onResetDef}>基本を最初の値（50・70・80・60%）に戻す</button>}</div>
   </div>; }
 /* ver.225: プレビューの紙面だけを印刷。iPhone（ホーム画面のアプリ）でも動くよう、食事カレンダーの印刷と同じく
    押した瞬間に新しい画面を開き、「プリント」ボタン付きの印刷用ページを出す（A4縦・1枚に収まる大きさ） */
