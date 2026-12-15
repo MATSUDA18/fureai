@@ -920,6 +920,10 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
 .mtg-memo{border:1.5px solid #B9A3D0;border-radius:12px;background:#FAF7FD;overflow:hidden}.mtg-memo-h{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#EFE7F8;border:none;padding:10px 12px;font:inherit;font-size:14.5px;color:#5B3F7A;cursor:pointer}.mtg-memo-b{padding:8px 12px 12px}.mtg-mi{background:#fff;border:1px solid #E5DAF1;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}.mtg-mi textarea{width:100%;box-sizing:border-box}.mtg-mi-f{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
 .mtg-badge.soon{background:#4F7CAC}.mtg-tr{margin-top:8px}.mtg-tr summary{cursor:pointer;font-size:13px;color:#4F7CAC}.mtg-sub{display:block;margin:10px 0 4px;color:#34587D}.mtg-ul{margin:0 0 6px;padding-left:20px;font-size:14px;line-height:1.7}
 .ns-back{display:block;width:100%;margin:0 0 10px;padding:10px;border:none;border-radius:12px;background:#3B74C9;color:#fff;font-weight:800;font-size:14.5px;cursor:pointer}.ru-miss{display:block;font-style:normal;font-size:9.5px;color:#fff;background:#E0913C;border-radius:999px;padding:0 6px;margin:3px auto 0;width:max-content}.ruser.on .ru-miss{background:#fff;color:#E0913C}.ru-miss-box{background:#FDF3E3;border:1px solid #F1D3A9;color:#8A5A1E;border-radius:10px;padding:6px 10px;font-size:12.5px;margin:-4px 0 10px}.pv-chg{background:#FFF8EC;border:1.5px solid #E8A33D;border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:13px}.pv-chg b{color:#A0641A}.pv-chg-a{background:#E9F7EE;color:#1F7A45;border-radius:6px;padding:2px 6px;margin-top:4px}.pv-chg-r{background:#FDECEC;color:#B03A3A;border-radius:6px;padding:2px 6px;margin-top:4px;text-decoration:line-through}.pv-jump{margin-top:10px;border:1px solid #F0D3DB;border-radius:12px;padding:6px 10px;background:#fff}.pv-jump summary{cursor:pointer;font-weight:700;color:#C9788F;font-size:14px}.pv-jump-l{display:grid;gap:4px;margin-top:6px;max-height:40vh;overflow:auto}.pv-jump-l button{text-align:left;border:1px solid #F3E2E7;background:#FFFBFC;border-radius:8px;padding:6px 8px;font-size:13px;color:#5A4A50;cursor:pointer}.pv-jump-l button span{display:inline-block;min-width:44px;font-weight:700;color:#C9788F}.pv-jump-l .pv-jump-add{background:#EDF3FC;border-color:#B9CFEF;color:#2F64B5;font-weight:700;text-align:center}
+body.past-bg{background:repeating-linear-gradient(135deg,#F6EEDD 0 18px,#F1E6CF 18px 36px)!important;}body.past-bg .section,body.past-bg .sec{background:rgba(255,252,244,.92);}
+.past-head{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:linear-gradient(180deg,#7A5A2E,#9A7240);color:#fff;border-radius:12px;padding:10px 12px;margin:0 0 10px;box-shadow:0 4px 12px rgba(90,60,20,.3)}.past-head b{font-size:16px}.past-head span{font-size:12px;opacity:.9;flex:1;min-width:160px}.past-head button{background:#fff;color:#7A5A2E;border:none;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;cursor:pointer}
+.past-go{display:block;width:100%;margin:0 0 10px;padding:12px;border-radius:12px;border:1.5px dashed #C59A57;background:#FBF3E4;color:#7A5A2E;font-weight:800;font-size:14.5px;cursor:pointer}
+.tab-pastrec{border-color:#E2C99A;color:#7A5A2E;background:#FBF3E4;font-weight:700}.tab-pastrec.on{background:#9A7240;border-color:#9A7240;color:#fff}
 .mpb{background:#FFFDF8;border:1px solid #F0DDB8;border-radius:12px;padding:8px 10px;margin:6px 0}.mpb-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}.mpb-ths{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mpb-th{position:relative;width:76px;height:76px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#f3f3f3}.mpb-th.on{border-color:#C9788F}.mpb-th img{width:100%;height:100%;object-fit:cover;display:block}.mpb-th em{position:absolute;left:2px;bottom:2px;font-size:10px;font-style:normal;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:0 3px}.mpb-act,.mpb-btns{display:flex;flex-wrap:wrap;gap:6px}.mpb-act{margin-bottom:6px}.mpb-act button,.mpb-btns button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid #E5C89A;background:#fff;color:#8A5A1E;font-size:14px;font-weight:600}.mpb-act button.del{color:#C0392B;border-color:#EBB4AC}.mpb-btns button:disabled{opacity:.5}.mpb-pair{display:grid;gap:4px}
 </style>
 </head>
@@ -1913,11 +1917,11 @@ function Nisshi({me,data,persist}){
         return <div className="pv-chg"><b>🔔 前にサービス内容を直したあと、{inf.add.length?("記録が"+inf.add.length+"件増え"):""}{inf.add.length&&inf.rem.length?"、":""}{inf.rem.length?(inf.rem.length+"件消え"):""}ました。自動で入れています。</b>
           {inf.add.map((l,i)=><div key={"a"+i} className="pv-chg-a">＋ {l}</div>)}{inf.rem.map((l,i)=><div key={"r"+i} className="pv-chg-r">－ {l}</div>)}
           <div className="row-end"><Btn kind="ghost2" onClick={()=>{ const merged=progMerge(ov.program,ov.programBase,autoProgram()); const d1=Object.assign({},data,nsTextPatch(data,date,user,"program",merged)); persist(Object.assign({},d1,nsTextPatch(d1,date,user,"programBase",autoProgram()))); setTimeout(()=>setPvRev(r=>r+1),300); }}>確認しました</Btn></div></div>; })()}
-      {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
       {noAiForm==="lite"&&<FrameAdj val={nsFrameEff(data,date,user)} def={nsFrameDef(data)} isAdmin={!!(me&&me.isAdmin)} onChange={(k,v)=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,k,v))); setTimeout(()=>setPvRev(r=>r+1),300); }} onReset={()=>{ persist(Object.assign({},data,nsFramePatch(data,date,user,null))); setTimeout(()=>setPvRev(r=>r+1),300); }}
         onSetDef={(vals)=>{ if(!confirm("いまの枠の高さ（"+FRAME_ITEMS.map(x=>x.label+" "+(100+Number(vals[x.k]||0)*10)+"%").join("・")+"）を、全員・全日の基本にしますか？\n（手で直した日はその値のままです）")) return; const nf=Object.assign({},data,{nsFrameDefault:Object.assign({},vals)}); const fx=nsFramePatch(nf,date,user,null); persist(Object.assign({},nf,fx)); setTimeout(()=>setPvRev(r=>r+1),300); }}
         onResetDef={()=>{ if(!confirm("基本の枠の高さを、最初の値（70%・70%・80%・60%）に戻しますか？")) return; const nf=Object.assign({},data); delete nf.nsFrameDefault; persist(nf); setTimeout(()=>setPvRev(r=>r+1),300); }}/>}
       <XlPreviewAuto rev={pvRev} getBuf={noAiBuf} simple={<p className="tiny">プレビューを作れませんでした。</p>}/>
+      {!pvEdit&&<button className="pve-open" style={{marginTop:10}} onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら記録以外の文章を直す</button>}
       {!pvEdit&&<details className="pv-jump"><summary>📝 記録を直す（タップで記録ページのその記録を開きます）</summary>
         <div className="pv-jump-l">{recs.filter(r=>!isPhotoRec(r)||String(r.item||"").split("\n").length>1).map(r=><button key={r.id} type="button" onClick={()=>{ REC_JUMP.v={user,date,id:r.id}; REC_JUMP.back={pv:true}; NS_UI.user=user; NS_UI.date=date; goTab("records"); }}><span>{hm(r.ts)}</span>{String(r.item||"").replace(/\n+/g," ").slice(0,60)}</button>)}
           <button type="button" className="pv-jump-add" onClick={()=>{ REC_JUMP.v={user,date,id:null}; REC_JUMP.back={pv:true}; NS_UI.user=user; NS_UI.date=date; goTab("records"); }}>＋ 記録ページでこの方の記録を追加する</button></div>
@@ -2032,7 +2036,7 @@ function Nisshi({me,data,persist}){
       </div>
     </div>}
     {xpv&&f&&<Modal wide title="👁 Excel出力のプレビュー" tint="#C9788F" onClose={()=>{ setXpv(false); setPvEdit(false); }}>
-      {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら文章を直す</button>}
+      {!pvEdit&&<button className="pve-open" onClick={()=>setPvEdit(true)}>✏️ プレビューを見ながら記録以外の文章を直す</button>}
       <XlPreviewAuto rev={pvRev} getBuf={fetchNisshiBuf} simple={<XlPreview lay={nsLayout()}/>}/>
       {pvEdit&&<div style={{height:"46vh"}}/>}
       {pvEdit&&<PvEditSheet fields={PV_FIELDS} note="日誌のフォームにも反映されます。最後に「💾 下書き保存」を押してください（メニュー・担当職員・他利用者は、この日のExcel用として保存されます）。"
@@ -2543,14 +2547,16 @@ function VitalsView({data,persist,reload}){
     {toast&&<div className="toast">{toast}</div>}
   </Section>;
 }
-function Records({me,data,persist,reload}){
+function Records({me,data,persist,reload,past}){
   const cats=(data.recCats&&data.recCats.length)?data.recCats:(()=>{const c=REC_GROUPS.map(g=>g.g); if(!c.includes("その他"))c.push("その他"); return c;})();
   const rItems=(()=>{ let base=(data.recItems&&data.recItems.length)?data.recItems.slice():(()=>{const a=[]; REC_GROUPS.forEach(g=>g.items.forEach(n=>a.push({id:g.g+"_"+n,name:n,cat:g.g}))); (data.recordItems||[]).forEach(n=>{ if(!REC_BUILTIN[n]&&!a.find(x=>x.name===n)) a.push({id:"c_"+n,name:n,cat:"その他"}); }); return a;})(); const REQ=[{name:"生理",cat:"症状"},{name:"余暇活動",cat:"生活・活動"}]; REQ.forEach(r=>{ if(!base.find(x=>x.name===r.name)){ const cc=(data.recCats&&data.recCats.length&&data.recCats.includes(r.cat))?r.cat:(base[0]?base[0].cat:"その他"); base.push({id:"req_"+r.name,name:r.name,cat:cc}); } }); const VARDEF={"余暇活動":{variants:["積極的に参加","笑顔が見られた","楽しまれていた","集中されていた","落ち着いて過ごされた","他者と交流された","自分から取り組まれた","満足された様子"],multi:true},"起床":{variants:["自分で起床","声かけ1回で起床","声かけ数回で起床","時間をかけて起床","なかなか起きられず","早く目覚めていた"],multi:false}}; base=base.map(x=> (VARDEF[x.name] && !(x.variants&&x.variants.length)) ? Object.assign({},x,VARDEF[x.name]) : x ); return base; })();
   const catsOf=(it)=> (it.cats&&it.cats.length)?it.cats:(it.cat?[it.cat]:["その他"]);
   const [sel,setSel]=useState([]);
   const [date,setDate]=useState(()=>{const n=new Date();return (n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?iso(addDays(n,-1)):iso(n);});
   const [note,setNote]=useState(""); const [toast,setToast]=useState("");
-  const [useTime,setUseTime]=useState(false); const [mDate,setMDate]=useState(iso(new Date())); const [mH,setMH]=useState("16"); const [mM,setMM]=useState("00");
+  /* ver.263: 「過去の記録」ページ（past）では、最初から日時を指定して記録するモード。前の勤務日・16:00 から始める */
+  const [useTime,setUseTime]=useState(!!past); const [mDate,setMDate]=useState(()=>{ if(!past) return iso(new Date()); const n=new Date(); const cur=(n.getHours()*60+n.getMinutes())<(BIZ_CUT_H*60)?addDays(n,-1):n; return iso(addDays(cur,-1)); }); const [mH,setMH]=useState("16"); const [mM,setMM]=useState("00");
+  useEffect(()=>{ if(!past) return; document.body.classList.add("past-bg"); return ()=>document.body.classList.remove("past-bg"); },[past]);
   const [view,setView]=useState("log"); const [photos,setPhotos]=useState(null);
   const [busy,setBusy]=useState(false); const [pv,setPv]=useState(null); const [pvCrop,setPvCrop]=useState(false);
   const [editItems,setEditItems]=useState(false); const [newItem,setNewItem]=useState(""); const [newCat,setNewCat]=useState(""); const [newItemCat,setNewItemCat]=useState(""); const [nVars,setNVars]=useState(""); const [nMulti,setNMulti]=useState(false); const [openCats,setOpenCats]=useState({});
@@ -2763,7 +2769,9 @@ function Records({me,data,persist,reload}){
   const itemDel=(id)=>persist({...data,recItems:rItems.filter(x=>x.id!==id),recCats:cats});
   const itemMove=(id,dir)=>{ const arr=rItems.slice(); const idx=arr.findIndex(x=>x.id===id); if(idx<0)return; const cat=catsOf(arr[idx])[0]; let j=idx+dir; while(j>=0&&j<arr.length&&catsOf(arr[j]).indexOf(cat)<0) j+=dir; if(j<0||j>=arr.length)return; const t=arr[idx];arr[idx]=arr[j];arr[j]=t; persist({...data,recItems:arr,recCats:cats}); };
   const itemSetCat=(id,cat)=>persist({...data,recItems:rItems.map(x=>x.id===id?Object.assign({},x,{cat}):x),recCats:cats});
-  return <Section title="記録" note="利用者を選び、項目をタップすると時刻つきで記録されます。写真も残せます。あとで「まとめ」の材料になります。">
+  return <Section title={past?"🕰 過去の記録":"記録"} note={past?"ここは過去の記録をつけるページです。上で「いつの記録か（勤務日と時刻）」を選んでから、利用者と項目を押してください。押した記録は、選んだ日時で保存されます。":"利用者を選び、項目をタップすると時刻つきで記録されます。写真も残せます。あとで「まとめ」の材料になります。"}>
+    {past&&<div className="past-head"><b>🕰 過去の記録モード</b><span>いまの時刻ではなく、下で選んだ日時で記録されます</span><button type="button" onClick={()=>goTab("records")}>‹ 今の記録に戻る</button></div>}
+    {!past&&<button type="button" className="past-go" onClick={()=>goTab("pastrec")}>🕰 過去の記録をつける（別のページで開きます）</button>}
     {amUnack.length>0&&<button className="am-banner" onClick={goMsgs}>📣 管理者からのひとこと（未確認 {amUnack.length}件）<span>見る ›</span></button>}
     {openAsks.length>0&&<button className="am-banner q" onClick={()=>goAsk(openAsks[0])}>❓ 世話人さんからの確認したいこと（未対応 {openAsks.length}件）<span>見る ›</span></button>}
     {myReplies.length>0&&<button className="am-banner r" onClick={()=>goAsk(myReplies[0])}>💬 管理者から返事があります（{myReplies.length}件）<span>見る ›</span></button>}
@@ -2846,7 +2854,7 @@ function Records({me,data,persist,reload}){
           <span className="datewrap"><b style={{fontWeight:800,color:"#5A4A50"}}>{fmtDate(logDate)}（勤務）📅{useTime&&<span className="tiny" style={{color:"#B25E77"}}>　指定日</span>}</b><input type="date" value={logDate} aria-label="日付を選ぶ" onClick={e=>{try{e.currentTarget.showPicker&&e.currentTarget.showPicker();}catch(x){}}} onChange={e=>e.target.value&&setLogDate(e.target.value)}/></span>
           <button className="link-btn" onClick={()=>setLogDate(iso(addDays(new Date(logDate+"T00:00:00"),1)))}>次の勤務 ›</button>
         </div>
-        <button className={"time-toggle"+(useTime?" active":"")} style={{marginTop:2}} onClick={()=>{ if(!useTime){ setMDate(date); const n=new Date(); const nh=n.getHours(); setMH(String((nh>=15||nh<=9)?nh:16)); setMM(String(Math.floor(n.getMinutes()/5)*5)); } setUseTime(!useTime); }}>{useTime?"× 日時の指定を閉じる":"🕒 過去の日時を指定して記録"}</button>
+        {!past&&<button className={"time-toggle"+(useTime?" active":"")} style={{marginTop:2}} onClick={()=>{ if(!useTime){ setMDate(date); const n=new Date(); const nh=n.getHours(); setMH(String((nh>=15||nh<=9)?nh:16)); setMM(String(Math.floor(n.getMinutes()/5)*5)); } setUseTime(!useTime); }}>{useTime?"× 日時の指定を閉じる":"🕒 過去の日時を指定して記録"}</button>}
         {useTime&&<div className="timepick">
           <div className="rec-sub" style={{marginTop:0}}>日時を選んで記録</div>
           <div className="field"><span>勤務開始日（この日の勤務として記録）</span>
@@ -3388,7 +3396,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.262〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.263〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -3624,6 +3632,7 @@ const TABS=[
   {id:"schedule",label:"タイムスケジュール"},
   {id:"handover",label:"申し送り・補充品"},
   {id:"records",label:"記録"},
+  {id:"pastrec",label:"過去の記録"},
   {id:"shifts",label:"利用者予定／職員シフト"},
   {id:"plans",label:"利用予定カレンダー"},
   {id:"album",label:"写真記録"},
@@ -3694,7 +3703,8 @@ function Inside({me,data,tab,setTab,onLogout,persist,reload}){
       {tab==="handover"&&<Handover me={me} data={data} persist={persist}/>}
       {tab==="shifts"&&<Shifts me={me} data={data} persist={persist}/>}
       {tab==="timecard"&&<TimeCard me={me} data={data}/>}
-      {tab==="records"&&<Records me={me} data={data} persist={persist} reload={reload}/>}
+      {tab==="records"&&<Records key="now" me={me} data={data} persist={persist} reload={reload}/>}
+      {tab==="pastrec"&&<Records key="past" past me={me} data={data} persist={persist} reload={reload}/>}
       {tab==="vitals"&&<VitalsView data={data} persist={persist} reload={reload}/>}
       {tab==="visits"&&<VisitsView me={me} data={data} reload={reload}/>}
       {tab==="plans"&&<Plans me={me} data={data} persist={persist}/>}
