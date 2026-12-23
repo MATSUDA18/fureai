@@ -3441,7 +3441,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.269〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.270〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4051,6 +4051,21 @@ const MED_TIMES=[["cb","朝食前"],["ca","朝食中"],["caf","朝食後"],["yb"
 const TECHO_OPTS=["","身体障害者手帳","精神障害者保健福祉手帳","療育手帳"];
 const KUBUN_OPTS=["","1","2","3","4","5","6"];
 const RELATIONS=["母","父","祖母","祖父","兄弟姉妹","親戚","その他"];
+/* ver.270: 配慮メモの写真・期間（管理者パネル用の部品） */
+function careFmtMD(x){ const d=new Date(x+"T00:00:00"); return (d.getMonth()+1)+"/"+d.getDate(); }
+function carePerLabel(n){ if(!n.from&&!n.to) return ""; if(n.from&&n.from===n.to) return careFmtMD(n.from)+"だけ"; return (n.from?careFmtMD(n.from):"")+"〜"+(n.to?careFmtMD(n.to):""); }
+function CarePhotos({imgs,setImgs,by,max}){ max=max||4; const ref=useRef(null); const [busy,setBusy]=useState(false);
+  const pick=async(e)=>{ const fs=Array.from(e.target.files||[]); e.target.value=""; const room=max-imgs.length; if(room<=0){ alert("写真は"+max+"枚までです"); return; } if(!SB_ON){ alert("写真の保存には共有DBの設定が必要です"); return; } setBusy(true); const got=[]; try{ for(const f of fs.slice(0,room)){ const full=await compressImage(f,1280,0.72); const thumb=await compressImage(f,240,0.6); const id="care_"+uid()+"_"+Date.now(); await sbInsertAttach({id,meta:{kind:"care",name:f.name||"photo.jpg",type:"image/jpeg",by:by||""},data:full}); got.push({id,thumb}); } }catch(err){ alert("写真の保存に失敗しました"); } setBusy(false); if(got.length) setImgs(imgs.concat(got)); };
+  const rm=async(im)=>{ if(!confirm("🗑 この写真を完全に消去します。\n消すと元に戻せません。\n\n本当に消しますか？")) return; try{ await sbDeleteAttach(im.id); }catch(e){} setImgs(imgs.filter(x=>x.id!==im.id)); };
+  return <div className="adv-imgs" style={{marginTop:6}}>{imgs.map(im=><span key={im.id} className="adv-img"><img src={im.thumb} alt="写真"/><button type="button" className="adv-x" onClick={()=>rm(im)} aria-label="写真を消す">✕</button></span>)}
+    {imgs.length<max&&<button type="button" className="adv-add" disabled={busy} onClick={()=>ref.current&&ref.current.click()}>{busy?"保存中…":"📷 写真を付ける"}<small>撮る・アルバムから（あと{max-imgs.length}枚）</small></button>}
+    <input type="file" accept="image/*" multiple style={{display:"none"}} ref={ref} onChange={pick}/></div>; }
+function CarePeriod({per,setPer,from,setFrom,to,setTo,base,name}){ return <div className="care-perbox"><b>表示する期間</b>
+  <label className="chk"><input type="radio" name={name} checked={per==="ever"} onChange={()=>setPer("ever")}/> ずっと表示する</label>
+  <label className="chk"><input type="radio" name={name} checked={per==="today"} onChange={()=>setPer("today")}/> この日だけ（{careFmtMD(base)}）</label>
+  <label className="chk"><input type="radio" name={name} checked={per==="range"} onChange={()=>{ setPer("range"); if(!from) setFrom(base); }}/> 期間を決める</label>
+  {per==="range"&&<div className="care-range"><input type="date" value={from} onChange={e=>setFrom(e.target.value)}/><span>〜</span><input type="date" value={to} onChange={e=>setTo(e.target.value)}/><small>終わりを空にすると、その日からずっと</small></div>}
+</div>; }
 /* ===== ver.268: 対応アドバイス（複数・1件に写真2枚まで）。写真は attachments（kind:"adv"）に置き、利用者情報には小さい見本だけ持つ ===== */
 const ADV_IMG_MAX=2;
 function advicesOf(d){ if(!d) return []; if(Array.isArray(d.advices)) return d.advices.filter(a=>a&&(String(a.title||"").trim()||String(a.text||"").trim()||(a.imgs||[]).length)); return String(d.advice||"").trim()?[{id:"legacy",title:"",text:String(d.advice),imgs:[]}]:[]; }
@@ -5297,9 +5312,9 @@ function AdminPanel({data,persist}){
   const [cnResNames,setCnResNames]=useState([]);
   useEffect(()=>{ (async()=>{ if(!SB_ON)return; try{ const rows=await resList(); setCnResNames(rows.map(r=>r.data&&r.data.name).filter(Boolean)); }catch(e){} })(); },[]);
   const cnAllUsers=Array.from(new Set([].concat(cnResNames,(data.userList||[]),USERS4).filter(Boolean)));
-  const [acnUser,setAcnUser]=useState(""); const [acnTarget,setAcnTarget]=useState("全体"); const [acnText,setAcnText]=useState(""); const [acnLevel,setAcnLevel]=useState("ふつう"); const [acnAdminVoice,setAcnAdminVoice]=useState(true);
-  const addAdminCare=()=>{ const u=acnUser||cnAllUsers[0]; if(!u){setMsg("利用者を選んでください");return;} if(!acnText.trim()){setMsg("内容を入力してください");return;} const note={id:uid(),user:u,target:acnTarget,text:acnText.trim(),level:acnLevel,by:"管理者",byAdmin:(acnLevel!=="管理者へ"&&acnAdminVoice),ts:new Date().toISOString()}; persist({...data,careNotes:[...careNotes,note]}); setAcnText(""); setMsg("配慮メモを追加しました（記録ページで表示されます）。"); };
-  const delAdminCare=(id)=>{ if(!confirm("この配慮メモを削除しますか？"))return; persist({...data,careNotes:careNotes.filter(n=>n.id!==id)}); };
+  const [acnUser,setAcnUser]=useState(""); const [acnTarget,setAcnTarget]=useState("全体"); const [acnText,setAcnText]=useState(""); const [acnLevel,setAcnLevel]=useState("ふつう"); const [acnAdminVoice,setAcnAdminVoice]=useState(true); const [acnPer,setAcnPer]=useState("ever"); const [acnFrom,setAcnFrom]=useState(""); const [acnTo,setAcnTo]=useState(""); const [acnImgs,setAcnImgs]=useState([]); const [acnIv,setAcnIv]=useState(null);
+  const addAdminCare=()=>{ const u=acnUser||cnAllUsers[0]; if(!u){setMsg("利用者を選んでください");return;} if(!acnText.trim()&&!acnImgs.length){setMsg("内容を入力してください");return;} const td=iso(new Date()); let from="",to=""; if(acnPer==="today"){ from=td; to=td; } else if(acnPer==="range"){ from=acnFrom||td; to=acnTo||""; if(to&&to<from){ setMsg("終わりの日が始まりの日より前になっています"); return; } } const note=Object.assign({id:uid(),user:u,target:acnTarget,text:acnText.trim(),level:acnLevel,by:"管理者",byAdmin:(acnLevel!=="管理者へ"&&acnAdminVoice),ts:new Date().toISOString()},from?{from}:{},to?{to}:{},acnImgs.length?{imgs:acnImgs}:{}); persist({...data,careNotes:[...careNotes,note]}); setAcnText(""); setAcnPer("ever"); setAcnFrom(""); setAcnTo(""); setAcnImgs([]); setMsg("配慮メモを追加しました（記録ページで表示されます）。"); };
+  const delAdminCare=(id)=>{ const n=careNotes.find(x=>x.id===id); const hasImg=n&&(n.imgs||[]).length; if(!confirm("この配慮メモを削除しますか？"+(hasImg?"\n付いている写真も消えます（元に戻せません）。":"")+"\n\n本当に消しますか？"))return; if(hasImg) n.imgs.forEach(im=>{ sbDeleteAttach(im.id).catch(()=>{}); }); persist({...data,careNotes:careNotes.filter(n=>n.id!==id)}); };
   const dlJson=(obj,name)=>{ const blob=new Blob([JSON.stringify(obj)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),6000); };
   const fetchAll=async(path)=>{ const out=[]; let off=0; const page=1000; for(;;){ const r=await authFetch(`${SUPABASE_URL}/rest/v1/${path}${path.indexOf("?")>=0?"&":"?"}limit=${page}&offset=${off}`); if(!r.ok) break; const j=await r.json(); out.push.apply(out,j); if(j.length<page) break; off+=page; if(off>200000) break; } return out; };
   const doBackup=async(full)=>{ if(!SB_ON){alert("共有DBが必要です");return;} setBkBusy(true); setBkProg(""); try{
@@ -5428,6 +5443,8 @@ function AdminPanel({data,persist}){
       <label className="field"><span>どなたのこと</span><select value={acnUser} onChange={e=>setAcnUser(e.target.value)}><option value="">（選択）</option>{cnAllUsers.map(u=><option key={u} value={u}>{u}</option>)}</select></label>
       <label className="field"><span>どなたへ</span><select value={acnTarget} onChange={e=>setAcnTarget(e.target.value)}><option value="全体">全体（みんなで揃えたい）</option>{(data.accounts||[]).map(a=><option key={a.id} value={a.name}>{a.name}</option>)}</select></label>
       <textarea rows={3} value={acnText} placeholder={"例："+((acnUser||"本人")+"さん")+"は、ゆっくり話すと伝わりやすい方です。"} onChange={e=>setAcnText(e.target.value)}/>
+      <CarePhotos imgs={acnImgs} setImgs={setAcnImgs} by="管理者"/>
+      <CarePeriod per={acnPer} setPer={setAcnPer} from={acnFrom} setFrom={setAcnFrom} to={acnTo} setTo={setAcnTo} base={iso(new Date())} name="acnper"/>
       <div className="care-levels">
         <label className="chk"><input type="radio" name="acnlv" checked={acnLevel==="ふつう"} onChange={()=>setAcnLevel("ふつう")}/> ふつう（みんなに共有）</label>
         <label className="chk"><input type="radio" name="acnlv" checked={acnLevel==="要配慮"} onChange={()=>setAcnLevel("要配慮")}/> 要配慮（目立たせる）</label>
@@ -5439,9 +5456,11 @@ function AdminPanel({data,persist}){
     {careNotes.length>0&&<div style={{marginTop:10}}>
       <div className="rec-gtitle">登録済みの配慮メモ（{careNotes.length}件）</div>
       {careNotes.slice().sort((a,b)=>String(b.ts).localeCompare(String(a.ts))).map(n=>(<div key={n.id} className="care-note" style={{marginTop:6}}>
-        <div className="care-note-text">{n.text}</div>
-        <div className="care-meta"><span className="care-for">{n.user}さん → {n.target==="全体"?"全体":(n.target+"さん")}</span>{n.level!=="ふつう"&&<span className="care-lv">{n.level}</span>}<span className="care-by">{n.byAdmin?"管理者より":("記録："+n.by)}</span><button className="mini-del" onClick={()=>delAdminCare(n.id)}>🗑</button></div>
+        {n.text&&<div className="care-note-text">{n.text}</div>}
+        {(n.imgs||[]).length>0&&<div className="adv-imgs care-imgs">{n.imgs.map(im=><button type="button" key={im.id} className="adv-img" onClick={()=>setAcnIv(im)}><img src={im.thumb} alt="写真"/></button>)}</div>}
+        <div className="care-meta"><span className="care-for">{n.user}さん → {n.target==="全体"?"全体":(n.target+"さん")}</span>{n.level!=="ふつう"&&<span className="care-lv">{n.level}</span>}<span className="care-per">{carePerLabel(n)?("📅 "+carePerLabel(n)+((n.to&&n.to<iso(new Date()))?"（終了）":"")):"ずっと"}</span><span className="care-by">{n.byAdmin?"管理者より":("記録："+n.by)}</span><button className="mini-del" onClick={()=>delAdminCare(n.id)}>🗑</button></div>
       </div>))}
+      {acnIv&&<AdvImgView img={acnIv} title="配慮メモの写真" onClose={()=>setAcnIv(null)}/>}
     </div>}
     <h3 className="blk">💾 データのバックアップ（書き出し）</h3>
     {(()=>{ let last=""; try{ last=localStorage.getItem("mizuho_last_backup")||""; }catch(e){} const days=last?Math.floor((Date.now()-new Date(last).getTime())/86400000):null; if(last===""){ return <div className="bk-remind">⏰ まだバックアップをしていません。今すぐ1回、書き出して保存しましょう。</div>; } if(days!==null&&days>=7){ return <div className="bk-remind">⏰ 前回のバックアップから<b>{days}日</b>たちました。週1回のバックアップをおすすめします（前回：{last.slice(0,10)}）。</div>; } return <p className="tiny">前回のバックアップ：{last.slice(0,10)}（{days}日前）</p>; })()}
