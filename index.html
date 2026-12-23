@@ -575,6 +575,7 @@
 .adv-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.adv-img{position:relative;width:110px;height:110px;border-radius:10px;overflow:hidden;border:1px solid #DCE6D3;padding:0;background:#fff;cursor:pointer}.adv-img img{width:100%;height:100%;object-fit:cover;display:block}
 .adv-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-weight:800;cursor:pointer}
 .adv-add{width:110px;height:110px;border-radius:10px;border:2px dashed #A9C39A;background:#FAFDF7;color:#4F7340;font-weight:800;font-size:12.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}.adv-add small{font-weight:500;font-size:10.5px;color:#7F9672}
+.adv-more{width:100%;padding:12px;border-radius:12px;border:2px dashed #A9C39A;background:#F6FAF1;color:#4F7340;font-weight:800;font-size:14px;cursor:pointer}
 .adv-ecard{border:1px solid #DCE6D3;background:#FBFDF9;border-radius:12px;padding:10px;margin-bottom:10px}.adv-eno{color:#4F7340}
 .adv-band{background:linear-gradient(180deg,#F2F8EC,#FAFDF7);border:1px solid #CFE0C3;border-radius:14px;padding:10px 12px;margin:0 0 10px}.adv-bh{font-weight:800;color:#3F5A33;margin:2px 0 8px;font-size:14px}.adv-bh span{font-weight:500;font-size:11.5px;color:#7F9672;margin-left:4px}
 .adv-compact .adv-card{padding:8px 10px;background:#fff}
@@ -3441,7 +3442,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.270〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.271〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4101,11 +4102,11 @@ function AdviceEdit({d,set}){ const list=Array.isArray(d.advices)?d.advices:[]; 
         {(a.imgs||[]).length<ADV_IMG_MAX&&<button type="button" className="adv-add" disabled={busy===a.id} onClick={()=>fRefs.current[a.id]&&fRefs.current[a.id].click()}>{busy===a.id?"保存中…":"📷 写真を付ける"}<small>撮る・アルバムから（あと{ADV_IMG_MAX-(a.imgs||[]).length}枚）</small></button>}
         <input type="file" accept="image/*" multiple style={{display:"none"}} ref={el=>{ fRefs.current[a.id]=el; }} onChange={e=>onPick(i,e)}/></div>
     </div>)}
-    <button type="button" className="time-toggle" onClick={add}>＋ アドバイスを追加</button>
+    <button type="button" className="adv-more" onClick={add}>＋ アドバイスをもう1件追加</button>
     <p className="tiny" style={{margin:"4px 0 0"}}>ここに入れたアドバイスは、記録ページでその利用者さんを選んだときにも表示されます。</p>
   </div>; }
 function ResidentForm({init,onCancel,onSave,others}){
-  const [d,setD]=useState(()=>{ const o=Object.assign({family:{},allergy:{},meds:[],emergency:[]}, init.data||{}); if(!Array.isArray(o.advices)) o.advices=advicesOf(o).map(x=>Object.assign({},x,{id:"a_"+uid()})); return o; });
+  const [d,setD]=useState(()=>{ const o=Object.assign({family:{},allergy:{},meds:[],emergency:[]}, init.data||{}); if(!Array.isArray(o.advices)) o.advices=advicesOf(o).map(x=>Object.assign({},x,{id:"a_"+uid()})); if(!o.advices.length) o.advices=[{id:"a_"+uid(),title:"",text:"",imgs:[]}]; /* ver.271: 最初から1件ぶんの入力欄を出す */ return o; });
   const set=(k,v)=>setD(p=>Object.assign({},p,{[k]:v}));
   const setFam=(k,v)=>setD(p=>Object.assign({},p,{family:Object.assign({},p.family,{[k]:v})}));
   const setAllergy=(k,v)=>setD(p=>Object.assign({},p,{allergy:Object.assign({},p.allergy,{[k]:v})}));
