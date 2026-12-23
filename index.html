@@ -568,6 +568,16 @@
   .res-row:first-child{border-top:none;}
   .res-k{width:96px;flex-shrink:0;background:#FBEAEE;color:#C9788F;font-weight:700;font-size:12px;padding:9px 10px;}
   .res-v{flex:1;padding:9px 10px;font-size:13.5px;white-space:pre-wrap;}
+  .adv-list{display:flex;flex-direction:column;gap:8px}.adv-card{background:#F6FAF1;border:1px solid rgba(122,154,106,.35);border-radius:12px;padding:10px 12px}
+.adv-h{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:0;text-align:left;font:inherit;color:#3F5A33;cursor:pointer}.adv-h b{flex:1;font-size:14px}
+.adv-no{flex:none;width:22px;height:22px;border-radius:50%;background:#7A9A6A;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}.adv-pic{font-size:12px;color:#7A9A6A}.adv-tg{font-size:11px;color:#9AAE8E}
+.adv-t{margin:6px 0 0;white-space:pre-wrap;font-size:13.5px;line-height:1.7;color:#3D3A36}
+.adv-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.adv-img{position:relative;width:110px;height:110px;border-radius:10px;overflow:hidden;border:1px solid #DCE6D3;padding:0;background:#fff;cursor:pointer}.adv-img img{width:100%;height:100%;object-fit:cover;display:block}
+.adv-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-weight:800;cursor:pointer}
+.adv-add{width:110px;height:110px;border-radius:10px;border:2px dashed #A9C39A;background:#FAFDF7;color:#4F7340;font-weight:800;font-size:12.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}.adv-add small{font-weight:500;font-size:10.5px;color:#7F9672}
+.adv-ecard{border:1px solid #DCE6D3;background:#FBFDF9;border-radius:12px;padding:10px;margin-bottom:10px}.adv-eno{color:#4F7340}
+.adv-band{background:linear-gradient(180deg,#F2F8EC,#FAFDF7);border:1px solid #CFE0C3;border-radius:14px;padding:10px 12px;margin:0 0 10px}.adv-bh{font-weight:800;color:#3F5A33;margin:2px 0 8px;font-size:14px}.adv-bh span{font-weight:500;font-size:11.5px;color:#7F9672;margin-left:4px}
+.adv-compact .adv-card{padding:8px 10px;background:#fff}
   .res-advice{background:#FFF9F1;border:1px solid rgba(199,180,90,.35);border-radius:12px;padding:12px;font-size:13.5px;line-height:1.7;white-space:pre-wrap;}
   .notice-box{background:#FFF6F8;border:1px solid rgba(228,87,122,.4);border-radius:12px;padding:12px;margin:8px 0;}
   .notice-box>b{color:#E4577A;}
@@ -1254,7 +1264,7 @@ function aiResidentText(d,code){ if(!d) return ""; const L=[]; const add=(k,v)=>
   (d.meds||[]).forEach((m,i)=>{ if(!m||!(m.name||m.content)) return; const tm=Object.keys(m.timing||{}).filter(k=>m.timing[k]).map(k=>TL[k]||k).join("・"); add("服薬"+(i+1),[m.name,tm&&("時間："+tm),m.content&&("対応："+m.content),m.forgetOk?"飲み忘れ時は後からでも可":""].filter(Boolean).join("／")); });
   add("服薬の管理",d.medManage);
   if(d.family&&typeof d.family==="object"){ const f=d.family; const fm=[f.father&&"父",f.mother&&"母",f.gfather&&"祖父",f.gmother&&"祖母",Number(f.bro)>0&&("兄"+f.bro+"人"),Number(f.ybro)>0&&("弟"+f.ybro+"人"),Number(f.sis)>0&&("姉"+f.sis+"人"),Number(f.ysis)>0&&("妹"+f.ysis+"人")].filter(Boolean).join("・"); add("家族構成",[fm,typeof f.other==="string"?f.other:""].filter(Boolean).join("／")); }
-  add("利用日の希望・注意",usePrefText(d.usePref)); add("得意・好きなこと",d.strong); add("苦手",d.weak); add("家族の希望",d.familyHope); add("本人の将来ビジョン",d.vision); add("対応アドバイス",d.advice);
+  add("利用日の希望・注意",usePrefText(d.usePref)); add("得意・好きなこと",d.strong); add("苦手",d.weak); add("家族の希望",d.familyHope); add("本人の将来ビジョン",d.vision); add("対応アドバイス",advTextAll(d));
   (d.notices||[]).slice(0,20).forEach(n=>{ if(n&&n.text) add("お知らせ・注意（"+(n.date||"")+"）",n.text); });
   return L.length?("【"+code+"さんの利用者情報（アプリの「利用者情報」ページの内容）】\n"+L.join("\n")):""; }
 
@@ -2550,6 +2560,7 @@ function VitalsView({data,persist,reload}){
   </Section>;
 }
 function Records({me,data,persist,reload,past}){
+  const [advMap,setAdvMap]=useState({}); useEffect(()=>{ (async()=>{ if(!SB_ON) return; try{ const rows=await resList(); const m={}; (rows||[]).forEach(r=>{ const dd=r.data; if(!dd||!dd.name) return; const a=advicesOf(dd); if(a.length){ m[String(dd.name).trim()]=a; try{ m[canonName(dd.name)]=a; }catch(e){} } }); setAdvMap(m); }catch(e){} })(); },[]);
   const cats=(data.recCats&&data.recCats.length)?data.recCats:(()=>{const c=REC_GROUPS.map(g=>g.g); if(!c.includes("その他"))c.push("その他"); return c;})();
   const rItems=(()=>{ let base=(data.recItems&&data.recItems.length)?data.recItems.slice():(()=>{const a=[]; REC_GROUPS.forEach(g=>g.items.forEach(n=>a.push({id:g.g+"_"+n,name:n,cat:g.g}))); (data.recordItems||[]).forEach(n=>{ if(!REC_BUILTIN[n]&&!a.find(x=>x.name===n)) a.push({id:"c_"+n,name:n,cat:"その他"}); }); return a;})(); const REQ=[{name:"生理",cat:"症状"},{name:"余暇活動",cat:"生活・活動"}]; REQ.forEach(r=>{ if(!base.find(x=>x.name===r.name)){ const cc=(data.recCats&&data.recCats.length&&data.recCats.includes(r.cat))?r.cat:(base[0]?base[0].cat:"その他"); base.push({id:"req_"+r.name,name:r.name,cat:cc}); } }); const VARDEF={"余暇活動":{variants:["積極的に参加","笑顔が見られた","楽しまれていた","集中されていた","落ち着いて過ごされた","他者と交流された","自分から取り組まれた","満足された様子"],multi:true},"起床":{variants:["自分で起床","声かけ1回で起床","声かけ数回で起床","時間をかけて起床","なかなか起きられず","早く目覚めていた"],multi:false}}; base=base.map(x=> (VARDEF[x.name] && !(x.variants&&x.variants.length)) ? Object.assign({},x,VARDEF[x.name]) : x ); return base; })();
   const catsOf=(it)=> (it.cats&&it.cats.length)?it.cats:(it.cat?[it.cat]:["その他"]);
@@ -2787,6 +2798,7 @@ function Records({me,data,persist,reload,past}){
     <p className="tiny" style={{textAlign:"center",marginBottom:8,color:"#B0895A"}}>💡 ここで設定すると、シフト・タイムスケジュール・日誌にも反映されます</p>
     <div className="rec-users">{dayUsers.map(u=>{ const noMt=!String(((matomeOf(data,effDate,u)||{}).text)||"").trim(); return (<button key={u} className={"ruser "+(sel.includes(u)?"on":"")} onClick={()=>toggleUser(u)}>{u}{noMt&&<i className="ru-miss" title="ご様子まとめがまだです">まとめ未</i>}</button>); })}</div>
     {(()=>{ const miss=[]; dayUsers.forEach(u=>{ if(!String(((matomeOf(data,effDate,u)||{}).text)||"").trim()) miss.push(u+"さんのご様子まとめ"); }); if(!String(mealMenuOf(data,effDate,"d")||"").trim()) miss.push("夕食メニュー"); if(!String(mealMenuOf(data,effDate,"b")||"").trim()) miss.push("朝食メニュー"); return miss.length&&dayUsers.length?<div className="ru-miss-box">📝 日誌に入れる前に、まだ入っていないもの：{miss.join("・")}</div>:null; })()}
+    {sel.some(u=>advMap[u])&&<div className="adv-band">{sel.filter(u=>advMap[u]).map(u=><div key={u}><div className="adv-bh">🧭 {u}さんの対応アドバイス<span>（{advMap[u].length}件・タップで開く）</span></div><AdviceList advs={advMap[u]} compact/></div>)}</div>}
     {sel.length>0&&<div className="care-band">
       <div className="care-head">💡 {sel.join("・")} さんへの配慮メモ</div>
       {visibleNotes.length===0&&<p className="tiny" style={{margin:"2px 0 6px"}}>まだありません。気づいた「こうすると安心・喜ばれる」を下から残せます。</p>}
@@ -3405,7 +3417,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.267〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.268〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4015,8 +4027,46 @@ const MED_TIMES=[["cb","朝食前"],["ca","朝食中"],["caf","朝食後"],["yb"
 const TECHO_OPTS=["","身体障害者手帳","精神障害者保健福祉手帳","療育手帳"];
 const KUBUN_OPTS=["","1","2","3","4","5","6"];
 const RELATIONS=["母","父","祖母","祖父","兄弟姉妹","親戚","その他"];
+/* ===== ver.268: 対応アドバイス（複数・1件に写真2枚まで）。写真は attachments（kind:"adv"）に置き、利用者情報には小さい見本だけ持つ ===== */
+const ADV_IMG_MAX=2;
+function advicesOf(d){ if(!d) return []; if(Array.isArray(d.advices)) return d.advices.filter(a=>a&&(String(a.title||"").trim()||String(a.text||"").trim()||(a.imgs||[]).length)); return String(d.advice||"").trim()?[{id:"legacy",title:"",text:String(d.advice),imgs:[]}]:[]; }
+function advTextAll(d){ return advicesOf(d).map(a=>(a.title?("【"+a.title+"】"):"")+String(a.text||"")).join("\n"); }
+function AdvImgView({img,onClose}){ const [src,setSrc]=useState(img&&img.thumb||""); const [full,setFull]=useState(false);
+  useEffect(()=>{ let on=true; (async()=>{ try{ const f=await sbAttachFull(img.id); if(on&&f&&f.data){ setSrc(f.data); setFull(true); } }catch(e){} })(); return ()=>{on=false;}; },[img&&img.id]);
+  return <Modal title="対応アドバイスの写真" tint="#7A9A6A" onClose={onClose}><img src={src} style={{width:"100%",borderRadius:8,filter:full?"none":"blur(1px)"}} alt="アドバイスの写真"/>{!full&&<p className="tiny" style={{textAlign:"center"}}>読み込み中…</p>}</Modal>; }
+function AdviceList({advs,compact}){ const [iv,setIv]=useState(null); const [open,setOpen]=useState({});
+  if(!advs.length) return null;
+  return <div className={"adv-list"+(compact?" adv-compact":"")}>{advs.map((a,i)=>{ const head=String(a.title||"").trim()||String(a.text||"").split("\n")[0].slice(0,30)||("アドバイス"+(i+1)); const isOpen=!compact||open[a.id];
+    return <div key={a.id||i} className="adv-card">
+      {compact?<button type="button" className="adv-h" onClick={()=>setOpen(Object.assign({},open,{[a.id]:!open[a.id]}))}><span className="adv-no">{i+1}</span><b>{head}</b>{(a.imgs||[]).length>0&&<span className="adv-pic">🖼{a.imgs.length}</span>}<span className="adv-tg">{isOpen?"▲":"▼"}</span></button>
+        :<div className="adv-h"><span className="adv-no">{i+1}</span><b>{String(a.title||"").trim()||("アドバイス"+(i+1))}</b></div>}
+      {isOpen&&<>{String(a.text||"").trim()&&<p className="adv-t">{a.text}</p>}
+        {(a.imgs||[]).length>0&&<div className="adv-imgs">{a.imgs.map(im=><button type="button" key={im.id} className="adv-img" onClick={()=>setIv(im)}><img src={im.thumb} alt="写真"/></button>)}</div>}</>}
+    </div>; })}
+    {iv&&<AdvImgView img={iv} onClose={()=>setIv(null)}/>}</div>; }
+function AdviceEdit({d,set}){ const list=Array.isArray(d.advices)?d.advices:[]; const [busy,setBusy]=useState(""); const fRefs=useRef({});
+  const put=(arr)=>set("advices",arr);
+  const upd=(i,k,v)=>put(list.map((a,j)=>j===i?Object.assign({},a,{[k]:v}):a));
+  const add=()=>put(list.concat([{id:"a_"+uid(),title:"",text:"",imgs:[]}]));
+  const del=async(i)=>{ const a=list[i]; if(!confirm("このアドバイス"+(a.title?("「"+a.title+"」"):"")+"を消しますか？"+((a.imgs||[]).length?"\n付いている写真も消えます。":"")+"\n\n本当に消しますか？")) return; for(const im of (a.imgs||[])){ try{ await sbDeleteAttach(im.id); }catch(e){} } put(list.filter((_,j)=>j!==i)); };
+  const move=(i,dlt)=>{ const j=i+dlt; if(j<0||j>=list.length) return; const arr=list.slice(); const t=arr[i]; arr[i]=arr[j]; arr[j]=t; put(arr); };
+  const onPick=async(i,e)=>{ const fs=Array.from(e.target.files||[]); e.target.value=""; const a=list[i]; const room=ADV_IMG_MAX-(a.imgs||[]).length; if(room<=0){ alert("写真は1つのアドバイスに"+ADV_IMG_MAX+"枚までです"); return; } if(!SB_ON){ alert("写真の保存には共有DBの設定が必要です"); return; } setBusy(a.id); const got=[]; try{ for(const f of fs.slice(0,room)){ const full=await compressImage(f,1280,0.72); const thumb=await compressImage(f,240,0.6); const id="adv_"+uid()+"_"+Date.now(); await sbInsertAttach({id,meta:{kind:"adv",res:d.name||"",name:f.name||"photo.jpg",type:"image/jpeg"},data:full}); got.push({id,thumb}); } }catch(err){ alert("写真の保存に失敗しました"); } setBusy(""); if(got.length) put(list.map((x,j)=>j===i?Object.assign({},x,{imgs:(x.imgs||[]).concat(got)}):x)); };
+  const rmImg=async(i,im)=>{ if(!confirm("🗑 この写真を完全に消去します。\n消すと元に戻せません。\n\n本当に消しますか？")) return; try{ await sbDeleteAttach(im.id); }catch(e){} put(list.map((x,j)=>j===i?Object.assign({},x,{imgs:(x.imgs||[]).filter(y=>y.id!==im.id)}):x)); };
+  return <div className="adv-edit">
+    {list.length===0&&<p className="tiny">まだありません。「＋ アドバイスを追加」から作れます。</p>}
+    {list.map((a,i)=><div key={a.id} className="adv-ecard">
+      <div className="row-between"><b className="adv-eno">アドバイス {i+1}</b><span><button type="button" className="mini-key" onClick={()=>move(i,-1)} disabled={i===0}>↑</button><button type="button" className="mini-key" onClick={()=>move(i,1)} disabled={i===list.length-1}>↓</button><button type="button" className="mini-del" onClick={()=>del(i)}>🗑</button></span></div>
+      <div className="nf"><label>見出し（こういう時）</label><input value={a.title||""} onChange={e=>upd(i,"title",e.target.value)} placeholder="例：大きな音で不安になった時"/></div>
+      <div className="nf"><label>対応（こう対応する）</label><textarea rows={4} value={a.text||""} onChange={e=>upd(i,"text",e.target.value)} placeholder="例：静かな部屋へ誘導し、イヤーマフを渡す。声かけは短く、落ち着くまで待つ"/></div>
+      <div className="adv-imgs">{(a.imgs||[]).map(im=><span key={im.id} className="adv-img"><img src={im.thumb} alt="写真"/><button type="button" className="adv-x" onClick={()=>rmImg(i,im)} aria-label="写真を消す">✕</button></span>)}
+        {(a.imgs||[]).length<ADV_IMG_MAX&&<button type="button" className="adv-add" disabled={busy===a.id} onClick={()=>fRefs.current[a.id]&&fRefs.current[a.id].click()}>{busy===a.id?"保存中…":"📷 写真を付ける"}<small>撮る・アルバムから（あと{ADV_IMG_MAX-(a.imgs||[]).length}枚）</small></button>}
+        <input type="file" accept="image/*" multiple style={{display:"none"}} ref={el=>{ fRefs.current[a.id]=el; }} onChange={e=>onPick(i,e)}/></div>
+    </div>)}
+    <button type="button" className="time-toggle" onClick={add}>＋ アドバイスを追加</button>
+    <p className="tiny" style={{margin:"4px 0 0"}}>ここに入れたアドバイスは、記録ページでその利用者さんを選んだときにも表示されます。</p>
+  </div>; }
 function ResidentForm({init,onCancel,onSave,others}){
-  const [d,setD]=useState(Object.assign({family:{},allergy:{},meds:[],emergency:[]}, init.data||{}));
+  const [d,setD]=useState(()=>{ const o=Object.assign({family:{},allergy:{},meds:[],emergency:[]}, init.data||{}); if(!Array.isArray(o.advices)) o.advices=advicesOf(o).map(x=>Object.assign({},x,{id:"a_"+uid()})); return o; });
   const set=(k,v)=>setD(p=>Object.assign({},p,{[k]:v}));
   const setFam=(k,v)=>setD(p=>Object.assign({},p,{family:Object.assign({},p.family,{[k]:v})}));
   const setAllergy=(k,v)=>setD(p=>Object.assign({},p,{allergy:Object.assign({},p.allergy,{[k]:v})}));
@@ -4032,7 +4082,7 @@ function ResidentForm({init,onCancel,onSave,others}){
   const pickFace=async(p)=>{ try{ const full=await sbPhotoFull(p.id); const img=full&&full.image; if(img){ set("face", await resizeDataUrl(img,240,0.6)); } }catch(e){} setAlbumOpen(false); };
   const onFace=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f)return; try{ set("face", await compressImage(f,240,0.6)); }catch(err){} };
   const onMedP=async(i,e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f)return; try{ setMed(i,"photo", await compressImage(f,300,0.5)); }catch(err){} };
-  const submit=()=>{ if(!(d.name&&d.name.trim())){ alert("氏名を入力してください"); return; } const id=init.id||("r_"+uid()+Date.now()); onSave(id, Object.assign({},d,{notices:(d.notices||[]),name:d.name.trim()})); };
+  const submit=()=>{ if(!(d.name&&d.name.trim())){ alert("氏名を入力してください"); return; } const id=init.id||("r_"+uid()+Date.now()); const advs=Array.isArray(d.advices)?d.advices.filter(a=>a&&(String(a.title||"").trim()||String(a.text||"").trim()||(a.imgs||[]).length)):null; const dd=advs?Object.assign({},d,{advices:advs}):d; onSave(id, Object.assign({},dd,{notices:(d.notices||[]),name:d.name.trim()},advs?{advice:advTextAll(dd)}:{})); };
   const AGES=[]; for(let a=0;a<=100;a++)AGES.push(a); const CNT=[0,1,2,3,4,5,6];
   return <Section title={init.id?"利用者の編集":"利用者の登録"} note="">
     <div className="res-sec">基本情報</div>
@@ -4102,7 +4152,8 @@ function ResidentForm({init,onCancel,onSave,others}){
     <div className="nf"><label>苦手</label><textarea rows={2} value={d.weak||""} onChange={e=>set("weak",e.target.value)}/></div>
     <div className="nf"><label>家族の希望</label><textarea rows={2} value={d.familyHope||""} onChange={e=>set("familyHope",e.target.value)}/></div>
     <div className="nf"><label>本人の将来ビジョン</label><textarea rows={2} value={d.vision||""} onChange={e=>set("vision",e.target.value)}/></div>
-    <div className="nf"><label>対応アドバイス（こういう時はこう対応）</label><textarea rows={5} value={d.advice||""} onChange={e=>set("advice",e.target.value)}/></div>
+    <div className="res-sec">対応アドバイス（こういう時はこう対応）</div>
+    <AdviceEdit d={d} set={set}/>
     <div className="n-actions"><Btn onClick={submit}>保存</Btn><Btn kind="ghost2" onClick={onCancel}>キャンセル</Btn></div>
     {albumOpen&&<Modal title="アルバムから顔写真を選ぶ" tint="#C9788F" onClose={()=>setAlbumOpen(false)}>
       {album===null&&<p className="empty">読み込み中…</p>}
@@ -4159,7 +4210,7 @@ function ResidentDetail({me,res,onBack,onEdit,onDel,onChange,data,persist}){
       <div className="res-sec">得意・苦手・希望</div>
       <div className="res-table"><Row k="得意・好きなこと" v={d.strong}/><Row k="苦手" v={d.weak}/><Row k="家族の希望" v={d.familyHope}/><Row k="将来ビジョン" v={d.vision}/></div>
       <div className="res-sec">対応アドバイス</div>
-      <p className="res-advice">{d.advice||"（未入力）"}</p>
+      {advicesOf(d).length?<AdviceList advs={advicesOf(d)}/>:<p className="res-advice">（未入力）</p>}
       <div className="res-sec">個別訓練計画</div>
       {me.isAdmin&&<div className="tl-editpanel"><div className="wheel"><input type="number" value={py} onChange={e=>setPy(e.target.value)} placeholder="年度（西暦）" style={{flex:1,padding:"12px",border:"1px solid #F0D3DB",borderRadius:"10px"}}/><button className="recbtn cam" onClick={()=>fileRef.current&&fileRef.current.click()} disabled={busy}>⬆ PDF/写真</button></div><input ref={fileRef} type="file" accept="image/*,application/pdf" onChange={onFile} style={{display:"none"}}/><p className="tiny">年度（西暦）を入れて計画を追加（過去分も可）。</p></div>}
       {plans===null&&<p className="empty">読み込み中…</p>}
