@@ -865,6 +865,10 @@ textarea.pe-item{background:#F4F7FD;border-color:#C9D5EC;}
   .pe-badge.no{background:#F2EEF0;color:#8A6B74;}
   .care-band{background:#FFF8EF;border:1px solid #F3DEC2;border-radius:14px;padding:10px 12px;margin:4px 0 12px;}
   .care-head{font-weight:800;color:#C08A3E;font-size:14px;margin-bottom:6px;}
+  .care-per{font-size:11px;color:#6E8A5E;background:#EEF5E8;border-radius:999px;padding:1px 8px}.care-imgs{margin:6px 0 4px}.care-imgs .adv-img{width:96px;height:96px}
+  .care-perbox{display:flex;flex-direction:column;gap:4px;background:#FAF6EE;border:1px solid #EDE0C8;border-radius:10px;padding:8px 10px;margin:8px 0}.care-perbox b{font-size:12.5px;color:#8A6534}
+  .care-range{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.care-range input{padding:8px;border:1px solid #E5D5B8;border-radius:8px}.care-range small{width:100%;font-size:11px;color:#9A8770}
+  .care-hid{margin:4px 0 8px;font-size:12.5px;color:#8A7A66}.care-hid summary{cursor:pointer;margin-bottom:4px}
   .care-note{background:#fff;border:1px solid #F0E2C9;border-radius:12px;padding:8px 10px;margin-bottom:6px;}
   .care-note.care-mine{border-color:#E7B98A;box-shadow:0 0 0 2px #FBE7CE inset;}
   .care-note-text{color:#5A4A50;font-size:14px;line-height:1.5;white-space:pre-wrap;}
@@ -2655,9 +2659,16 @@ function Records({me,data,persist,reload,past}){
   const [cnText,setCnText]=useState("");
   const [cnLevel,setCnLevel]=useState("ふつう");
   const [cnByAdmin,setCnByAdmin]=useState(false);
+  /* ver.269: 配慮メモの表示期間（ずっと／その日だけ／期間）と写真（4枚まで） */
+  const [cnPer,setCnPer]=useState("ever"); const [cnFrom,setCnFrom]=useState(""); const [cnTo,setCnTo]=useState(""); const [cnImgs,setCnImgs]=useState([]); const [cnBusy,setCnBusy]=useState(false); const cnFileRef=useRef(null); const [cnIv,setCnIv]=useState(null);
+  const CN_IMG_MAX=4;
+  const cnShow=(n,dt)=>{ if(!n.from&&!n.to) return true; if(n.from&&dt<n.from) return false; if(n.to&&dt>n.to) return false; return true; };
+  const cnPerLabel=(n)=>{ const f=(x)=>{ const d=new Date(x+"T00:00:00"); return (d.getMonth()+1)+"/"+d.getDate(); }; if(!n.from&&!n.to) return ""; if(n.from&&n.from===n.to) return f(n.from)+"だけ"; return (n.from?f(n.from):"")+"〜"+(n.to?f(n.to):""); };
+  const cnPick=async(e)=>{ const fs=Array.from(e.target.files||[]); e.target.value=""; const room=CN_IMG_MAX-cnImgs.length; if(room<=0){ flash("写真は"+CN_IMG_MAX+"枚までです"); return; } if(!SB_ON){ flash("写真の保存には共有DBの設定が必要です"); return; } setCnBusy(true); const got=[]; try{ for(const f of fs.slice(0,room)){ const full=await compressImage(f,1280,0.72); const thumb=await compressImage(f,240,0.6); const id="care_"+uid()+"_"+Date.now(); await sbInsertAttach({id,meta:{kind:"care",name:f.name||"photo.jpg",type:"image/jpeg",by:me.name},data:full}); got.push({id,thumb}); } }catch(err){ flash("写真の保存に失敗しました"); } setCnBusy(false); if(got.length) setCnImgs(p=>p.concat(got)); if(fs.length>room) flash("写真は"+CN_IMG_MAX+"枚までです（"+room+"枚だけ付けました）"); };
+  const cnRmImg=async(im)=>{ if(!confirm("🗑 この写真を完全に消去します。\n消すと元に戻せません。\n\n本当に消しますか？")) return; try{ await sbDeleteAttach(im.id); }catch(e){} setCnImgs(p=>p.filter(x=>x.id!==im.id)); };
   const cnTpls=["先に予定を伝えると安心されます。","ゆっくり話すと伝わりやすいです。","少し離れて見守ると落ち着かれます。","できたことを言葉にすると喜ばれます。"];
-  const addCareNote=()=>{ const u=cnUser||sel[0]; if(!u){flash("どなたのことか選んでください");return;} if(!cnText.trim()){flash("内容を入力してください");return;} const note={id:uid(),user:u,target:cnTarget,text:cnText.trim(),level:cnLevel,by:me.name,byAdmin:(me.isAdmin&&cnByAdmin),ts:new Date().toISOString()}; persist({...data,careNotes:[...careNotes,note]}); setCnText("");setCnLevel("ふつう");setCnByAdmin(false);setCnTarget("全体");setCnOpen(false); flash("配慮メモを登録しました"); };
-  const delCareNote=(id)=>{ if(!confirm("この配慮メモを削除しますか？"))return; persist({...data,careNotes:careNotes.filter(n=>n.id!==id)}); };
+  const addCareNote=()=>{ const u=cnUser||sel[0]; if(!u){flash("どなたのことか選んでください");return;} if(!cnText.trim()&&!cnImgs.length){flash("内容を入力してください");return;} const td=useTime?mDate:date; let from="",to=""; if(cnPer==="today"){ from=td; to=td; } else if(cnPer==="range"){ from=cnFrom||td; to=cnTo||""; if(to&&to<from){ flash("終わりの日が始まりの日より前になっています"); return; } } const note=Object.assign({id:uid(),user:u,target:cnTarget,text:cnText.trim(),level:cnLevel,by:me.name,byAdmin:(me.isAdmin&&cnByAdmin),ts:new Date().toISOString()},from?{from}:{},to?{to}:{},cnImgs.length?{imgs:cnImgs}:{}); persist({...data,careNotes:[...careNotes,note]}); setCnText("");setCnLevel("ふつう");setCnByAdmin(false);setCnTarget("全体");setCnPer("ever");setCnFrom("");setCnTo("");setCnImgs([]); flash("配慮メモを登録しました。続けて次のメモも書けます"); };
+  const delCareNote=(id)=>{ const n=careNotes.find(x=>x.id===id); const hasImg=n&&(n.imgs||[]).length; if(!confirm("この配慮メモを削除しますか？"+(hasImg?"\n付いている写真も消えます（元に戻せません）。":"")+"\n\n本当に消しますか？"))return; if(hasImg) n.imgs.forEach(im=>{ sbDeleteAttach(im.id).catch(()=>{}); }); persist({...data,careNotes:careNotes.filter(n=>n.id!==id)}); };
   const toggleUser=(u)=> setSel(s=> s.includes(u)? s.filter(x=>x!==u):[...s,u]);
   const flash=(m)=>{ setToast(m); setTimeout(()=>setToast(""),1800); };
   const hm=(ts)=>{ const d=new Date(ts); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
@@ -2801,16 +2812,20 @@ function Records({me,data,persist,reload,past}){
     {sel.some(u=>advMap[u])&&<div className="adv-band">{sel.filter(u=>advMap[u]).map(u=><div key={u}><div className="adv-bh">🧭 {u}さんの対応アドバイス<span>（{advMap[u].length}件・タップで開く）</span></div><AdviceList advs={advMap[u]} compact/></div>)}</div>}
     {sel.length>0&&<div className="care-band">
       <div className="care-head">💡 {sel.join("・")} さんへの配慮メモ</div>
-      {visibleNotes.length===0&&<p className="tiny" style={{margin:"2px 0 6px"}}>まだありません。気づいた「こうすると安心・喜ばれる」を下から残せます。</p>}
-      {visibleNotes.map(n=>{ const mine=(n.target===me.name); return <div key={n.id} className={"care-note"+(mine?" care-mine":"")}>
-        <div className="care-note-text">{n.text}</div>
+      {visibleNotes.filter(n=>cnShow(n,effDate)).length===0&&<p className="tiny" style={{margin:"2px 0 6px"}}>まだありません。気づいた「こうすると安心・喜ばれる」を下から残せます。</p>}
+      {visibleNotes.filter(n=>cnShow(n,effDate)).map(n=>{ const mine=(n.target===me.name); return <div key={n.id} className={"care-note"+(mine?" care-mine":"")}>
+        {n.text&&<div className="care-note-text">{n.text}</div>}
+        {(n.imgs||[]).length>0&&<div className="adv-imgs care-imgs">{n.imgs.map(im=><button type="button" key={im.id} className="adv-img" onClick={()=>setCnIv(im)}><img src={im.thumb} alt="写真"/></button>)}</div>}
         <div className="care-meta">
           <span className="care-for">{n.target==="全体"?"みんなで":(n.target+"さんへ")}{mine?"（あなた）":""}</span>
           {n.level==="要配慮"&&<span className="care-lv">要配慮</span>}
+          <span className="care-per">{cnPerLabel(n)?("📅 "+cnPerLabel(n)):"ずっと"}</span>
           <span className="care-by">{n.byAdmin?"管理者より":("記録："+n.by)}</span>
           {(n.by===me.name||me.isAdmin)&&<button className="mini-del" onClick={()=>delCareNote(n.id)}>🗑</button>}
         </div>
       </div>; })}
+      {(()=>{ const hid=visibleNotes.filter(n=>!cnShow(n,effDate)&&(n.by===me.name||me.isAdmin)); if(!hid.length) return null; return <details className="care-hid"><summary>📅 期間外で今は出ていないメモ（{hid.length}件）</summary>{hid.map(n=><div key={n.id} className="care-note" style={{opacity:.7}}>{n.text&&<div className="care-note-text">{n.text}</div>}<div className="care-meta"><span className="care-for">{n.user}さん</span><span className="care-per">📅 {cnPerLabel(n)}</span><span className="care-by">記録：{n.by}</span><button className="mini-del" onClick={()=>delCareNote(n.id)}>🗑</button></div></div>)}</details>; })()}
+      {cnIv&&<AdvImgView img={cnIv} title="配慮メモの写真" onClose={()=>setCnIv(null)}/>}
       {me.isAdmin&&adminNotes.length>0&&<div className="care-admin">
         <div className="tiny" style={{fontWeight:700,color:"#B25E77",marginBottom:4}}>🔒 管理者のみ（共有されていません）</div>
         {adminNotes.map(n=>(<div key={n.id} className="care-note care-adminnote">
@@ -2825,6 +2840,15 @@ function Records({me,data,persist,reload,past}){
         <div className="care-tpls">{cnTpls.map((t,i)=><button key={i} className="care-tpl" onClick={()=>setCnText(p=>(p?p+" ":"")+((cnUser||sel[0]||"本人")+"さんは、")+t)}>＋{t.slice(0,8)}…</button>)}</div>
         <textarea rows={3} value={cnText} placeholder={"例："+((cnUser||sel[0]||"本人")+"さん")+"は、先に予定を伝えると安心されます。"} onChange={e=>setCnText(e.target.value)}/>
         <p className="tiny">前向きな言い方で（「気を付けて」より「〜だと安心されます・喜ばれます」）。</p>
+        <div className="adv-imgs" style={{marginTop:0}}>{cnImgs.map(im=><span key={im.id} className="adv-img"><img src={im.thumb} alt="写真"/><button type="button" className="adv-x" onClick={()=>cnRmImg(im)} aria-label="写真を消す">✕</button></span>)}
+          {cnImgs.length<CN_IMG_MAX&&<button type="button" className="adv-add" disabled={cnBusy} onClick={()=>cnFileRef.current&&cnFileRef.current.click()}>{cnBusy?"保存中…":"📷 写真を付ける"}<small>撮る・アルバムから（あと{CN_IMG_MAX-cnImgs.length}枚）</small></button>}
+          <input type="file" accept="image/*" multiple style={{display:"none"}} ref={cnFileRef} onChange={cnPick}/></div>
+        <div className="care-perbox"><b>表示する期間</b>
+          <label className="chk"><input type="radio" name="cnper" checked={cnPer==="ever"} onChange={()=>setCnPer("ever")}/> ずっと表示する</label>
+          <label className="chk"><input type="radio" name="cnper" checked={cnPer==="today"} onChange={()=>setCnPer("today")}/> この日だけ（{(()=>{ const d=new Date((useTime?mDate:date)+"T00:00:00"); return (d.getMonth()+1)+"/"+d.getDate(); })()}）</label>
+          <label className="chk"><input type="radio" name="cnper" checked={cnPer==="range"} onChange={()=>{ setCnPer("range"); if(!cnFrom) setCnFrom(useTime?mDate:date); }}/> 期間を決める</label>
+          {cnPer==="range"&&<div className="care-range"><input type="date" value={cnFrom} onChange={e=>setCnFrom(e.target.value)}/><span>〜</span><input type="date" value={cnTo} onChange={e=>setCnTo(e.target.value)}/><small>終わりを空にすると、その日からずっと</small></div>}
+        </div>
         <div className="care-levels">
           <label className="chk"><input type="radio" name="cnlv" checked={cnLevel==="ふつう"} onChange={()=>setCnLevel("ふつう")}/> ふつう（みんなに共有）</label>
           <label className="chk"><input type="radio" name="cnlv" checked={cnLevel==="要配慮"} onChange={()=>setCnLevel("要配慮")}/> 要配慮（目立たせる）</label>
@@ -3417,7 +3441,7 @@ function Top({data,season,onPick,onAdminReg,onHotaru,onSbLogout}){
       <button className="foot-btn" onClick={onAdminReg}>🛡 管理者を登録</button>
       <button className="foot-btn hotaru" onClick={onHotaru}>✨ ほたる理念</button>
     </div>
-    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.268〉</p>
+    <p className="footer-note">※ 試作版です。個人情報の取り扱いについては別途ご案内をご確認ください。 〈ver.269〉</p>
     <div style={{textAlign:"center",marginTop:8}}><button className="link-btn" onClick={onSbLogout}>施設ログアウト（共用端末を離れる時）</button></div>
   </div>;
 }
@@ -4031,9 +4055,9 @@ const RELATIONS=["母","父","祖母","祖父","兄弟姉妹","親戚","その�
 const ADV_IMG_MAX=2;
 function advicesOf(d){ if(!d) return []; if(Array.isArray(d.advices)) return d.advices.filter(a=>a&&(String(a.title||"").trim()||String(a.text||"").trim()||(a.imgs||[]).length)); return String(d.advice||"").trim()?[{id:"legacy",title:"",text:String(d.advice),imgs:[]}]:[]; }
 function advTextAll(d){ return advicesOf(d).map(a=>(a.title?("【"+a.title+"】"):"")+String(a.text||"")).join("\n"); }
-function AdvImgView({img,onClose}){ const [src,setSrc]=useState(img&&img.thumb||""); const [full,setFull]=useState(false);
+function AdvImgView({img,onClose,title}){ const [src,setSrc]=useState(img&&img.thumb||""); const [full,setFull]=useState(false);
   useEffect(()=>{ let on=true; (async()=>{ try{ const f=await sbAttachFull(img.id); if(on&&f&&f.data){ setSrc(f.data); setFull(true); } }catch(e){} })(); return ()=>{on=false;}; },[img&&img.id]);
-  return <Modal title="対応アドバイスの写真" tint="#7A9A6A" onClose={onClose}><img src={src} style={{width:"100%",borderRadius:8,filter:full?"none":"blur(1px)"}} alt="アドバイスの写真"/>{!full&&<p className="tiny" style={{textAlign:"center"}}>読み込み中…</p>}</Modal>; }
+  return <Modal title={title||"対応アドバイスの写真"} tint="#7A9A6A" onClose={onClose}><img src={src} style={{width:"100%",borderRadius:8,filter:full?"none":"blur(1px)"}} alt="アドバイスの写真"/>{!full&&<p className="tiny" style={{textAlign:"center"}}>読み込み中…</p>}</Modal>; }
 function AdviceList({advs,compact}){ const [iv,setIv]=useState(null); const [open,setOpen]=useState({});
   if(!advs.length) return null;
   return <div className={"adv-list"+(compact?" adv-compact":"")}>{advs.map((a,i)=>{ const head=String(a.title||"").trim()||String(a.text||"").split("\n")[0].slice(0,30)||("アドバイス"+(i+1)); const isOpen=!compact||open[a.id];
